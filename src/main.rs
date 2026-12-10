@@ -1573,9 +1573,9 @@ fn main() -> eframe::Result<()> {
             .expect("falha ao carregar image.png");
         let viewport = egui::ViewportBuilder::default().with_icon(icon);
         let options = eframe::NativeOptions {
-            viewport: Some(viewport),
-            ..Default::default()
-        };
+                viewport,
+                ..Default::default()
+            };
         eframe::run_native(
         "API Verifier",
         options,
