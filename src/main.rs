@@ -1544,10 +1544,20 @@ fn main() -> eframe::Result<()> {
         let quit_id = quit_item.id().clone();
         let _ = menu.append(&show_item);
         let _ = menu.append(&quit_item);
-        let _tray = TrayIconBuilder::new()
-            .with_menu(Box::new(menu))
-            .with_tooltip("API Verifier")
-            .build();
+        // icon do tray: carregado de image.png (fonte) — o .ico é para o .exe
+                let icon_png = eframe::icon_data::from_png_bytes(include_bytes!("../image.png"))
+                    .expect("falha ao carregar image.png");
+                let tray_icon = tray_icon::Icon::from_rgba(
+                    icon_png.rgba.clone(),
+                    icon_png.width,
+                    icon_png.height,
+                )
+                .expect("falha ao criar o icon do tray");
+                let _tray = TrayIconBuilder::new()
+                    .with_icon(tray_icon)
+                    .with_menu(Box::new(menu))
+                    .with_tooltip("API Verifier")
+                    .build();
         let rx_menu = MenuEvent::receiver();
         loop {
             if let Ok(ev) = rx_menu.try_recv() {
@@ -1558,8 +1568,15 @@ fn main() -> eframe::Result<()> {
         }
     });
 
-    let options = eframe::NativeOptions::default();
-    eframe::run_native(
+    // icon da janela (barra de titulo/taskbar da app): image.png
+        let icon = eframe::icon_data::from_png_bytes(include_bytes!("../image.png"))
+            .expect("falha ao carregar image.png");
+        let viewport = egui::ViewportBuilder::default().with_icon(icon);
+        let options = eframe::NativeOptions {
+            viewport: Some(viewport),
+            ..Default::default()
+        };
+        eframe::run_native(
         "API Verifier",
         options,
         Box::new(move |_cc| {
