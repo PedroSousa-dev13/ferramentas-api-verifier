@@ -1,13 +1,11 @@
+use crate::core::i18n::{fmt1, fmt2, fmt3, status_label, tr, Lang};
 use crate::core::models::fetch_models_list;
 use crate::core::probe::probe_one;
 use crate::core::provider::{ProbeResult, ProbeStatus, ProbeType, Provider, ProviderKind};
-use crate::core::i18n::Lang;
 use crate::notify;
 use crate::store::db::*;
-use crate::store::secrets::{keyring_get, keyring_delete, keyring_set};
+use crate::store::secrets::{keyring_delete, keyring_get, keyring_set};
 use crate::tray::TrayEvent;
-use crate::ui;
-use eframe::egui;
 use std::collections::HashSet;
 use std::sync::mpsc::{channel, Receiver, Sender};
 use std::thread;
@@ -19,14 +17,36 @@ pub(crate) enum Msg {
     ProbeDone,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Page {
+    Verify,
+    History,
+    Compare,
+    Alerts,
+    Settings,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum AppStage {
+    Splash,
+    Main,
+}
+
+pub(crate) struct Toast {
+    pub text: String,
+    pub born: Instant,
+}
+
 pub(crate) struct ApiVerifierApp {
     pub(crate) selected_kind: Option<ProviderKind>,
     pub(crate) base_url: String,
     pub(crate) api_key: String,
+    pub(crate) show_key: bool,
     pub(crate) models: Vec<String>,
     pub(crate) selected_models: HashSet<String>,
     pub(crate) select_all: bool,
     pub(crate) loading_models: bool,
+    pub(crate) model_filter: String,
     pub(crate) probe_results: Vec<ProbeResult>,
     pub(crate) probing: bool,
     pub(crate) status: String,
@@ -50,16 +70,23 @@ pub(crate) struct ApiVerifierApp {
     pub(crate) settings_dirty: bool,
     // keyring
     pub(crate) save_key: bool,
-    // theme
+    // theme + apparence
     pub(crate) dark_mode: bool,
     pub(crate) lang: Lang,
+    pub(crate) animations: bool,
+    pub(crate) show_splash: bool,
+    // alerts
+    pub(crate) alert_sound: bool,
     // tray
     pub(crate) tray_rx: Option<std::sync::mpsc::Receiver<TrayEvent>>,
     pub(crate) tray_hidden: bool,
-    // history
-    pub(crate) show_history: bool,
-    pub(crate) show_diff: bool,
-    pub(crate) show_alerts: bool,
+    // navigation + toasts + splash
+    pub(crate) page: Page,
+    pub(crate) toasts: Vec<Toast>,
+    pub(crate) stage: AppStage,
+    pub(crate) splash_started: Instant,
+    pub(crate) last_saved_toast: Option<Instant>,
+    // history / compare / alerts data
     pub(crate) alerts: Vec<AlertRecord>,
     pub(crate) diff_run_a: Option<i64>,
     pub(crate) diff_run_b: Option<i64>,
@@ -81,18 +108,23 @@ impl Default for ApiVerifierApp {
         let cache_enabled: bool = load_setting("cache_enabled").map(|v| v == "1").unwrap_or(false);
         let cache_hours: u64 = load_setting("cache_hours").and_then(|v| v.parse().ok()).unwrap_or(24);
         let dark_mode: bool = load_setting("dark_mode").map(|v| v == "1").unwrap_or(true);
+        let animations: bool = load_setting("animations").map(|v| v == "1").unwrap_or(true);
+        let show_splash: bool = load_setting("show_splash").map(|v| v == "1").unwrap_or(true);
+        let alert_sound: bool = load_setting("alert_sound").map(|v| v == "1").unwrap_or(false);
         let lang: Lang = Lang::from_str(&load_setting("lang").unwrap_or_else(|| "pt".to_string()));
         Self {
             selected_kind: None,
             base_url: String::new(),
             api_key: String::new(),
+            show_key: false,
             models: vec![],
             selected_models: HashSet::new(),
             select_all: false,
             loading_models: false,
+            model_filter: String::new(),
             probe_results: vec![],
             probing: false,
-            status: "Selecione um provider para começar.".to_string(),
+            status: tr(lang, "status_ready").to_string(),
             rx: None,
             filter_text: String::new(),
             status_filter: None,
@@ -109,11 +141,16 @@ impl Default for ApiVerifierApp {
             save_key: false,
             dark_mode,
             lang,
+            animations,
+            show_splash,
+            alert_sound,
             tray_rx: None,
             tray_hidden: false,
-            show_history: false,
-            show_diff: false,
-            show_alerts: false,
+            page: Page::Verify,
+            toasts: Vec::new(),
+            stage: if show_splash { AppStage::Splash } else { AppStage::Main },
+            splash_started: Instant::now(),
+            last_saved_toast: None,
             alerts: load_alerts().unwrap_or_default(),
             diff_run_a: None,
             diff_run_b: None,
@@ -135,8 +172,30 @@ impl ApiVerifierApp {
         })
     }
 
+    /// Mostra um toast (auto-dismiss no shell).
+    pub(crate) fn toast(&mut self, text: impl Into<String>) {
+        self.toasts.push(Toast { text: text.into(), born: Instant::now() });
+    }
+
+    /// Persiste as definições atuais na tabela `settings`.
+    pub(crate) fn save_settings(&mut self) {
+        save_setting("concurrency", &self.concurrency.to_string());
+        save_setting("timeout_secs", &self.timeout_secs.to_string());
+        save_setting("retries", &self.retries.to_string());
+        save_setting("schedule_enabled", if self.schedule_enabled { "1" } else { "0" });
+        save_setting("schedule_interval_min", &self.schedule_interval_min.to_string());
+        save_setting("cache_enabled", if self.cache_enabled { "1" } else { "0" });
+        save_setting("cache_hours", &self.cache_hours.to_string());
+        save_setting("dark_mode", if self.dark_mode { "1" } else { "0" });
+        save_setting("lang", self.lang.as_str());
+        save_setting("animations", if self.animations { "1" } else { "0" });
+        save_setting("show_splash", if self.show_splash { "1" } else { "0" });
+        save_setting("alert_sound", if self.alert_sound { "1" } else { "0" });
+        self.settings_dirty = false;
+    }
+
     /// Persiste a API key no keyring do SO (o "sítio habitual"), se a opção
-    /// "Salvar no SO (keyring)" estiver ativa e houver chave preenchida.
+    /// "Guardar no SO (keyring)" estiver ativa e houver chave preenchida.
     pub(crate) fn persist_key_if_enabled(&self) {
         if !self.save_key {
             return;
@@ -157,7 +216,8 @@ impl ApiVerifierApp {
         }
         self.api_key.clear();
         self.save_key = false;
-        self.status = "Chave removida do SO.".to_string();
+        self.status = tr(self.lang, "toast_key_forgotten").to_string();
+        self.toast(tr(self.lang, "toast_key_forgotten").to_string());
     }
 
     /// Carrega do keyring a chave guardada para o provider (se existir).
@@ -173,20 +233,19 @@ impl ApiVerifierApp {
 
     pub(crate) fn fetch_models(&mut self) {
         let Some(p) = self.provider() else {
-            self.status = "Selecione um provider.".to_string();
+            self.status = tr(self.lang, "status_select_provider").to_string();
             return;
         };
         if self.api_key.trim().is_empty() {
-            self.status = "Introduza a API key primeiro.".to_string();
+            self.status = tr(self.lang, "status_enter_key").to_string();
             return;
         }
         if self.loading_models || self.probing {
             return;
         }
-        // persist key if requested
         self.persist_key_if_enabled();
         self.loading_models = true;
-        self.status = "Buscando modelos...".to_string();
+        self.status = tr(self.lang, "status_loading_models").to_string();
         self.models.clear();
         self.selected_models.clear();
         self.probe_results.clear();
@@ -201,18 +260,22 @@ impl ApiVerifierApp {
 
     pub(crate) fn run_probes(&mut self) {
         let Some(p) = self.provider() else {
-            self.status = "Selecione um provider.".to_string();
+            self.status = tr(self.lang, "status_select_provider").to_string();
             return;
         };
-        let to_probe: Vec<String> = self.models.iter().filter(|m| self.selected_models.contains(*m)).cloned().collect();
+        let to_probe: Vec<String> = self
+            .models
+            .iter()
+            .filter(|m| self.selected_models.contains(*m))
+            .cloned()
+            .collect();
         if to_probe.is_empty() {
-            self.status = "Selecione ao menos um modelo.".to_string();
+            self.status = tr(self.lang, "status_select_model").to_string();
             return;
         }
         if self.loading_models || self.probing {
             return;
         }
-        // garantir que a chave fica guardada no keyring se o utilizador pediu
         self.persist_key_if_enabled();
         self.probing = true;
         self.probe_results = to_probe
@@ -224,11 +287,11 @@ impl ApiVerifierApp {
                 error: String::new(),
             })
             .collect();
-        self.status = format!("Probing {} modelos...", to_probe.len());
+        self.status = fmt1(self.lang, "status_probing", to_probe.len());
         let (tx, rx): (Sender<Msg>, Receiver<Msg>) = channel();
         self.rx = Some(rx);
-        let concurrency = self.concurrency.max(1).min(10);
-        let timeout_secs = self.timeout_secs.max(5).min(120);
+        let concurrency = self.concurrency.clamp(1, 10);
+        let timeout_secs = self.timeout_secs.clamp(5, 120);
         let retries = self.retries;
         let probe_type = self.probe_type;
         thread::spawn(move || {
@@ -273,22 +336,23 @@ impl ApiVerifierApp {
     pub(crate) fn handle_probe_done(&mut self) {
         self.probing = false;
         self.rx = None;
-        let ok = self.probe_results.iter().filter(|r| r.status == ProbeStatus::Ok).count();
+        let total = self.probe_results.len();
+        let ok = self
+            .probe_results
+            .iter()
+            .filter(|r| r.status == ProbeStatus::Ok)
+            .count();
         let empty = self
             .probe_results
             .iter()
             .filter(|r| r.status == ProbeStatus::Inconclusive && r.error == "resposta vazia")
             .count();
         if empty > 0 {
-            self.status = format!(
-                "Probe concluído: {}/{} OK. ⚠ {} responderam vazio.",
-                ok,
-                self.probe_results.len(),
-                empty
-            );
+            self.status = fmt3(self.lang, "status_probe_empty", ok, total, empty);
         } else {
-            self.status = format!("Probe concluído: {}/{} OK.", ok, self.probe_results.len());
+            self.status = fmt2(self.lang, "status_probe_done", ok, total);
         }
+        self.toast(fmt2(self.lang, "toast_probe_done", ok, total));
         if let Some(k) = self.selected_kind {
             let prev = load_latest_run(k.label()).ok().flatten();
             let _ = save_run(k.label(), &self.base_url, &self.probe_results);
@@ -298,110 +362,34 @@ impl ApiVerifierApp {
                 for r in &self.probe_results {
                     if let Some(p) = prev_details.iter().find(|d| d.model == r.model) {
                         if p.status != r.status {
-                            changes.push(format!("{}: {} → {}", r.model, p.status.label(), r.status.label()));
+                            changes.push(fmt3(
+                                self.lang,
+                                "alert_change",
+                                &r.model,
+                                status_label(self.lang, p.status),
+                                status_label(self.lang, r.status),
+                            ));
+                            // O alerta guardado mantém os labels PT legados.
                             log_alert(&r.model, p.status.label(), r.status.label());
                         }
                     } else {
-                        changes.push(format!("{}: novo ({})", r.model, r.status.label()));
+                        changes.push(fmt2(
+                            self.lang,
+                            "alert_new",
+                            &r.model,
+                            status_label(self.lang, r.status),
+                        ));
                     }
                 }
                 if !changes.is_empty() {
+                    self.alerts = load_alerts().unwrap_or_default();
                     let body = changes.join("\n");
-                    notify::notify_changes("API Verifier — mudanças de status", &body);
-                }
-            }
-        }
-    }
-}
-
-impl eframe::App for ApiVerifierApp {
-    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
-        // scheduled run check
-        if self.schedule_enabled
-            && !self.probing
-            && !self.loading_models
-            && !self.models.is_empty()
-            && !self.selected_models.is_empty()
-        {
-            let interval = std::time::Duration::from_secs(self.schedule_interval_min.max(1) * 60);
-            let should_run = match self.last_scheduled {
-                None => true,
-                Some(t) => t.elapsed() >= interval,
-            };
-            if should_run {
-                self.last_scheduled = Some(Instant::now());
-                self.run_probes();
-            }
-        }
-
-        // process tray events
-        if let Some(rx) = &self.tray_rx {
-            while let Ok(ev) = rx.try_recv() {
-                match ev {
-                    TrayEvent::Show => {
-                        ui.ctx().send_viewport_cmd(egui::ViewportCommand::Visible(true));
-                        ui.ctx().send_viewport_cmd(egui::ViewportCommand::Focus);
-                        self.tray_hidden = false;
-                    }
-                    TrayEvent::Quit => {
-                        std::process::exit(0);
+                    notify::notify_changes(tr(self.lang, "alert_notify_title"), &body);
+                    if notify::should_play(self.alert_sound, changes.len()) {
+                        notify::play_alert_sound();
                     }
                 }
             }
         }
-
-        // apply theme
-        ui::theme::apply(ui.ctx(), self.dark_mode);
-
-        // poll channel
-        let mut pending = Vec::new();
-        if let Some(rx) = self.rx.as_mut() {
-            while let Ok(m) = rx.try_recv() {
-                pending.push(m);
-            }
-        }
-        for msg in pending {
-            match msg {
-                Msg::Models(Ok(list)) => {
-                    self.models = list;
-                    self.selected_models.clear();
-                    self.select_all = false;
-                    self.status = format!("{} modelos encontrados. Selecione quais testar.", self.models.len());
-                    self.loading_models = false;
-                }
-                Msg::Models(Err(e)) => {
-                    self.status = format!("Erro: {e}");
-                    self.loading_models = false;
-                }
-                Msg::Probe(r) => {
-                    if let Some(slot) = self.probe_results.iter_mut().find(|x| x.model == r.model) {
-                        *slot = r;
-                    }
-                }
-                Msg::ProbeDone => self.handle_probe_done(),
-            }
-        }
-
-        ui::top_bar::show(self, ui);
-        ui::config::show(self, ui);
-        ui::results::show(self, ui);
-
-        // persist settings if dirty
-        if self.settings_dirty {
-            save_setting("concurrency", &self.concurrency.to_string());
-            save_setting("timeout_secs", &self.timeout_secs.to_string());
-            save_setting("retries", &self.retries.to_string());
-            save_setting("schedule_enabled", if self.schedule_enabled { "1" } else { "0" });
-            save_setting("schedule_interval_min", &self.schedule_interval_min.to_string());
-            save_setting("cache_enabled", if self.cache_enabled { "1" } else { "0" });
-            save_setting("cache_hours", &self.cache_hours.to_string());
-            save_setting("dark_mode", if self.dark_mode { "1" } else { "0" });
-            save_setting("lang", self.lang.as_str());
-            self.settings_dirty = false;
-        }
-
-        ui::diff::show(self, ui.ctx());
-        ui::alerts::show(self, ui.ctx());
-        ui::history::show(self, ui.ctx());
     }
 }

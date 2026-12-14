@@ -437,3 +437,4 @@ FodyWeavers.xsd
 # WorkBuddy session data and temporary backups
 .workbuddy-ai/
 *.bak
+generated-images/

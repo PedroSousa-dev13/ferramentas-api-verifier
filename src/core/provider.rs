@@ -7,6 +7,7 @@ pub(crate) enum ProbeType {
 }
 
 impl ProbeType {
+    #[allow(dead_code)]
     pub(crate) fn label(&self) -> &'static str {
         match self {
             ProbeType::Chat => "Chat (chat/completions)",
@@ -137,6 +138,19 @@ impl ProbeStatus {
             "providererr" => ProbeStatus::ProviderError,
             "inconclusive" => ProbeStatus::Inconclusive,
             _ => ProbeStatus::Pending,
+        }
+    }
+    /// Reconhece o label PT guardado nos alertas (ex.: "Deprecado").
+    pub(crate) fn from_label(s: &str) -> Option<Self> {
+        match s {
+            "OK" => Some(ProbeStatus::Ok),
+            "Deprecado" => Some(ProbeStatus::Deprecated),
+            "Sem permissão" => Some(ProbeStatus::NoPermission),
+            "Rate limit" => Some(ProbeStatus::RateLimited),
+            "Erro provider" => Some(ProbeStatus::ProviderError),
+            "Inconclusivo" => Some(ProbeStatus::Inconclusive),
+            "Pendente" => Some(ProbeStatus::Pending),
+            _ => None,
         }
     }
 }

@@ -161,6 +161,7 @@ pub(crate) async fn classify(resp: Result<reqwest::Response, reqwest::Error>) ->
     }
 }
 
+#[allow(dead_code)]
 pub(crate) fn extract_openai_content(body: &str) -> Option<String> {
     let v: serde_json::Value = serde_json::from_str(body).ok()?;
     let choices = v.get("choices")?.as_array()?;
@@ -183,6 +184,7 @@ pub(crate) fn extract_openai_content(body: &str) -> Option<String> {
     None
 }
 
+#[allow(dead_code)]
 pub(crate) fn extract_anthropic_content(body: &str) -> Option<String> {
     let v: serde_json::Value = serde_json::from_str(body).ok()?;
     let content = v.get("content")?.as_array()?;

@@ -1,7 +1,6 @@
-pub(crate) mod alerts;
-pub(crate) mod config;
-pub(crate) mod diff;
-pub(crate) mod history;
-pub(crate) mod results;
+pub(crate) mod icons;
+pub(crate) mod kit;
+pub(crate) mod pages;
+pub(crate) mod shell;
+pub(crate) mod splash;
 pub(crate) mod theme;
-pub(crate) mod top_bar;

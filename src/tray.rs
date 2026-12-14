@@ -29,7 +29,7 @@ pub(crate) fn spawn() -> std::sync::mpsc::Receiver<TrayEvent> {
         let _tray = TrayIconBuilder::new()
             .with_icon(tray_icon)
             .with_menu(Box::new(menu))
-            .with_tooltip("API Verifier")
+            .with_tooltip(crate::core::brand::APP_NAME)
             .build();
         let rx_menu = MenuEvent::receiver();
         loop {
