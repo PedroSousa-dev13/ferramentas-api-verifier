@@ -1,11 +1,16 @@
 [package]
 name = "api_verifier"
-version = "0.1.2"
+version = "0.2.0"
 edition = "2021"
+description = "Valida se modelos de AI respondem de verdade com a sua chave (probe real, nao apenas /models)"
+authors = ["Pedro Sousa"]
+license = "LicenseRef-Proprietary"
+repository = "https://github.com/PedroSousa-dev13/ferramentas-api-verifier"
 
 [dependencies]
 eframe = "0.37.0"
 egui = "0.37.0"
+egui_extras = { version = "0.37.0", features = ["svg"] }
 reqwest = { version = "0.13.5", features = ["json", "rustls"] }
 tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "sync"] }
 serde = { version = "1.0.229", features = ["derive"] }
@@ -15,7 +20,6 @@ keyring = "4.2.0"
 notify-rust = "4.19.0"
 chrono = { version = "0.4.45", features = ["serde"] }
 thiserror = "2.0"
-anyhow = "1.0"
 rfd = "0.18.0"
 tray-icon = "0.27.0"
 

@@ -1,0 +1,63 @@
+name: Release MSI
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  msi:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Install cargo-wix
+        run: cargo install cargo-wix --locked --version 0.3.9
+
+      - name: Ensure WiX Toolset 3 is available
+        shell: pwsh
+        run: |
+          $wixBin = 'C:\Program Files (x86)\WiX Toolset v3.14\bin'
+          if (Test-Path $wixBin) {
+            "$wixBin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+          }
+          if (-not (Get-Command candle.exe -ErrorAction SilentlyContinue)) {
+            choco install wixtoolset --version=3.14.1 -y --no-progress
+            "$wixBin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+          }
+          candle.exe -? | Out-Null
+          light.exe -? | Out-Null
+
+      - name: Test
+        run: cargo test
+
+      - name: Build MSI
+        run: cargo wix -n Farol
+
+      - name: List MSI
+        shell: pwsh
+        run: Get-ChildItem -Recurse -Filter *.msi target\wix | Select-Object FullName, Length
+
+      - name: Upload MSI artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Farol-msi
+          path: target\wix\*.msi
+          if-no-files-found: error
+
+      - name: Create draft GitHub release
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $msi = Get-ChildItem -Filter *.msi target\wix | Select-Object -First 1
+          gh release create "${{ github.ref_name }}" $msi.FullName --draft --generate-notes --title "Farol ${{ github.ref_name }}"

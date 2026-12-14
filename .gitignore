@@ -433,3 +433,7 @@ FodyWeavers.xsd
 # Rust
 /target/
 /Cargo.lock
+
+# WorkBuddy session data and temporary backups
+.workbuddy-ai/
+*.bak
