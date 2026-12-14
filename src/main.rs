@@ -1,3 +1,5 @@
+#![windows_subsystem = "windows"] // GUI pura: sem janela de console ao abrir o .exe
+
 mod app;
 mod app_loop;
 mod core;

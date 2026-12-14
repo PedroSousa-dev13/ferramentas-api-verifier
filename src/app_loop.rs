@@ -56,6 +56,11 @@ impl eframe::App for ApiVerifierApp {
                 let m = crate::window::window_metrics(false);
                 ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(m.size));
                 ctx.send_viewport_cmd(egui::ViewportCommand::MinInnerSize(m.min));
+                // sem isto a janela cresce a partir do canto do splash e fica
+                // deslocada (e parcialmente fora do ecrã): reposiciona no centro
+                if let Some(pos) = m.pos {
+                    ctx.send_viewport_cmd(egui::ViewportCommand::OuterPosition(pos));
+                }
                 ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
                 self.stage = AppStage::Main;
             }

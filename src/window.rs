@@ -2,6 +2,11 @@
 
 use eframe::egui;
 
+/// Altura aproximada da moldura nativa (barra de título + bordas) no Windows.
+/// O SO posiciona a janela *inteira*, pelo que centrar visualmente a área de
+/// conteúdo exige descontar esta altura.
+const FRAME_HEIGHT: f32 = 32.0;
+
 pub(crate) struct WindowMetrics {
     pub size: egui::Vec2,
     pub min: egui::Vec2,
@@ -58,7 +63,13 @@ pub(crate) fn window_metrics(splash: bool) -> WindowMetrics {
     if let Some((wx, wy, ww, wh)) = work_area_logical() {
         w = w.min(ww * 0.96);
         h = h.min(wh * 0.94);
-        let (sw, sh) = if splash { (440.0, 260.0) } else { (w, h) };
+        // a janela principal tem decorações: centra-se a moldura completa (w × h+moldura);
+        // o splash não tem decorações, centra-se pelo seu próprio tamanho
+        let (sw, sh) = if splash {
+            (440.0, 260.0)
+        } else {
+            (w, h + FRAME_HEIGHT)
+        };
         pos = Some(egui::pos2(wx + (ww - sw) / 2.0, wy + (wh - sh) / 2.0));
     }
     let min = egui::vec2(1024.0_f32.min(w), 700.0_f32.min(h));
