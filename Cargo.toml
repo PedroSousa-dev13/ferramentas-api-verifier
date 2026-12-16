@@ -1,6 +1,6 @@
 [package]
 name = "api_verifier"
-version = "0.2.1"
+version = "0.2.2"
 edition = "2021"
 description = "Valida se modelos de AI respondem de verdade com a sua chave (probe real, nao apenas /models)"
 authors = ["Pedro Sousa"]
