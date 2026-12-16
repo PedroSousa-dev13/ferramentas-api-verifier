@@ -1,0 +1,15 @@
+image: rust:1-bookworm
+
+stages:
+  - quality
+
+variables:
+  CARGO_TERM_COLOR: always
+
+fmt:
+  stage: quality
+  script:
+    - rustup component add rustfmt
+    - cargo fmt --all --check
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
