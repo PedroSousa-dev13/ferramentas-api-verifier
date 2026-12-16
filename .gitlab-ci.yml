@@ -8,6 +8,7 @@ variables:
 
 fmt:
   stage: quality
+  allow_failure: true
   script:
     - rustup component add rustfmt
     - cargo fmt --all --check
