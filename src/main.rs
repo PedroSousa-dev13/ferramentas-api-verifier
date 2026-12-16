@@ -13,6 +13,9 @@ use crate::core::brand::APP_NAME;
 use eframe::egui;
 
 fn main() -> eframe::Result<()> {
+    // atribui os toasts Windows a Farol (nome + ícone) em vez de "Windows PowerShell"
+    notify::register_aumid();
+
     // ícone da bandeja numa thread própria
     let rx = tray::spawn();
 

@@ -27,11 +27,16 @@ pub(crate) struct RunDetail {
     pub(crate) error: String,
 }
 
-pub(crate) fn db_path() -> PathBuf {
+/// Diretório de dados da app (`%APPDATA%\ApiVerifier`), criado se faltar.
+pub(crate) fn appdata_dir() -> PathBuf {
     let base = std::env::var("APPDATA").unwrap_or_else(|_| ".".to_string());
     let dir = PathBuf::from(base).join("ApiVerifier");
     let _ = std::fs::create_dir_all(&dir);
-    dir.join("data.db")
+    dir
+}
+
+pub(crate) fn db_path() -> PathBuf {
+    appdata_dir().join("data.db")
 }
 
 pub(crate) fn open_db() -> rusqlite::Result<Connection> {
