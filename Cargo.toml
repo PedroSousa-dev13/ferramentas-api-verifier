@@ -5,7 +5,7 @@ edition = "2021"
 description = "Valida se modelos de AI respondem de verdade com a sua chave (probe real, nao apenas /models)"
 authors = ["Pedro Sousa"]
 license = "LicenseRef-Proprietary"
-repository = "https://github.com/PedroSousa-dev13/ferramentas-api-verifier"
+repository = "https://gitlab.com/pedrosousa-dev13/freelance/ferramentas-api-verifier"
 
 [dependencies]
 eframe = "0.37.0"
