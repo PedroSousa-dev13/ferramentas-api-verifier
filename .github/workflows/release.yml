@@ -53,11 +53,27 @@ jobs:
           path: target\wix\*.msi
           if-no-files-found: error
 
-      - name: Create draft GitHub release
+      - name: Create or update draft GitHub release
         if: startsWith(github.ref, 'refs/tags/v')
         shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           $msi = Get-ChildItem -Filter *.msi target\wix | Select-Object -First 1
-          gh release create "${{ github.ref_name }}" $msi.FullName --draft --generate-notes --title "Farol ${{ github.ref_name }}"
+          $tag = "${{ github.ref_name }}"
+          $ok = $false
+          for ($i = 1; $i -le 3 -and -not $ok; $i++) {
+            gh release view $tag *> $null
+            if ($LASTEXITCODE -eq 0) {
+              gh release upload $tag $msi.FullName --clobber
+            } else {
+              gh release create $tag $msi.FullName --draft --generate-notes --title "Farol $tag"
+            }
+            if ($LASTEXITCODE -eq 0) {
+              $ok = $true
+            } else {
+              Write-Warning "Tentativa $i falhou; a repetir em 15s..."
+              Start-Sleep -Seconds 15
+            }
+          }
+          if (-not $ok) { throw "Nao foi possivel criar/atualizar a release $tag" }
