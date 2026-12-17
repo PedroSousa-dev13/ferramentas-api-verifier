@@ -66,6 +66,9 @@ pub(crate) fn show(app: &mut ApiVerifierApp, ui: &mut Ui) {
                     ui.add_space(8.0);
                     if toggle(ui, &mut app.schedule_enabled, tr(lang, "auto_validate"), "").changed() {
                         app.settings_dirty = true;
+                        if app.schedule_enabled {
+                            app.last_scheduled = Some(std::time::Instant::now());
+                        }
                     }
                     if app.schedule_enabled {
                         ui.add_space(6.0);

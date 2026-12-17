@@ -9,19 +9,18 @@ use std::time::Instant;
 
 impl eframe::App for ApiVerifierApp {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
-        // scheduled run check
-        if self.schedule_enabled
-            && !self.probing
-            && !self.loading_models
-            && !self.models.is_empty()
-            && !self.selected_models.is_empty()
-        {
+        // scheduled run check: o intervalo só começa a contar quando o agendamento
+        // fica ativo (ou quando a seleção muda), nunca imediatamente ao escolher modelos.
+        if self.schedule_enabled && !self.probing && !self.loading_models {
+            if self.last_scheduled.is_none() {
+                self.last_scheduled = Some(Instant::now());
+            }
             let interval = std::time::Duration::from_secs(self.schedule_interval_min.max(1) * 60);
-            let should_run = match self.last_scheduled {
-                None => true,
-                Some(t) => t.elapsed() >= interval,
-            };
-            if should_run {
+            let elapsed = self
+                .last_scheduled
+                .map(|t| t.elapsed() >= interval)
+                .unwrap_or(false);
+            if elapsed && !self.models.is_empty() && !self.selected_models.is_empty() {
                 self.last_scheduled = Some(Instant::now());
                 self.run_probes();
             }
@@ -76,26 +75,42 @@ impl eframe::App for ApiVerifierApp {
         }
         for msg in pending {
             match msg {
-                Msg::Models(Ok(list)) => {
-                    let n = list.len();
-                    self.models = list;
-                    self.selected_models.clear();
-                    self.select_all = false;
-                    self.model_filter.clear();
-                    self.status = fmt1(self.lang, "status_models_found", n);
-                    self.loading_models = false;
-                    self.toast(fmt1(self.lang, "toast_models", n));
-                }
-                Msg::Models(Err(e)) => {
-                    self.status = fmt1(self.lang, "status_error", e);
-                    self.loading_models = false;
-                }
-                Msg::Probe(r) => {
-                    if let Some(slot) = self.probe_results.iter_mut().find(|x| x.model == r.model) {
-                        *slot = r;
+                Msg::Models { req_id, result } => {
+                    if req_id != self.models_req {
+                        continue;
+                    }
+                    match result {
+                        Ok(list) => {
+                            let n = list.len();
+                            self.models = list;
+                            self.selected_models.clear();
+                            self.select_all = false;
+                            self.model_filter.clear();
+                            self.last_scheduled = Some(Instant::now());
+                            self.status = fmt1(self.lang, "status_models_found", n);
+                            self.loading_models = false;
+                            self.toast(fmt1(self.lang, "toast_models", n));
+                        }
+                        Err(e) => {
+                            self.status = fmt1(self.lang, "status_error", e);
+                            self.loading_models = false;
+                        }
                     }
                 }
-                Msg::ProbeDone => self.handle_probe_done(),
+                Msg::Probe { run_id, result } => {
+                    if self.active_run.as_ref().map(|a| a.id) != Some(run_id) {
+                        continue;
+                    }
+                    if let Some(slot) = self.probe_results.iter_mut().find(|x| x.model == result.model) {
+                        *slot = result;
+                    }
+                }
+                Msg::ProbeDone { run_id } => {
+                    if self.active_run.as_ref().map(|a| a.id) != Some(run_id) {
+                        continue;
+                    }
+                    self.handle_probe_done();
+                }
             }
         }
 

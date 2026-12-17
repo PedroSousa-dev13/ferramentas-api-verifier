@@ -57,14 +57,7 @@ fn config_card(app: &mut ApiVerifierApp, ui: &mut Ui) {
             }
         });
         if let Some(k) = new_kind {
-            if app.selected_kind != Some(k) {
-                app.selected_kind = Some(k);
-                app.base_url = k.default_base().to_string();
-                app.models.clear();
-                app.selected_models.clear();
-                app.probe_results.clear();
-                app.load_saved_key(k);
-            }
+            app.select_provider(k);
         }
 
         if app.selected_kind.is_some() {
@@ -161,6 +154,7 @@ fn models_card(app: &mut ApiVerifierApp, ui: &mut Ui) {
                 } else {
                     app.selected_models.clear();
                 }
+                app.last_scheduled = Some(std::time::Instant::now());
             }
             let filter_w = (ui.available_width() - 10.0).max(120.0);
             ui.allocate_ui_with_layout(
@@ -201,6 +195,7 @@ fn models_card(app: &mut ApiVerifierApp, ui: &mut Ui) {
                                     } else {
                                         app.selected_models.remove(m);
                                     }
+                                    app.last_scheduled = Some(std::time::Instant::now());
                                 }
                                 if cache_on && recently_checked(provider_label, m, cache_hours) {
                                     badge(ui, Tone::Cyan, tr(lang, "recent"));
@@ -212,10 +207,17 @@ fn models_card(app: &mut ApiVerifierApp, ui: &mut Ui) {
         );
 
         ui.add_space(10.0);
-        let can_validate = !app.probing && !app.loading_models && !app.selected_models.is_empty();
-        let label = if app.probing { tr(lang, "validating") } else { tr(lang, "validate") };
-        if sticker_button(ui, Variant::Primary, ButtonSize::Md, label, Some("play"), app.probing, can_validate).clicked() {
-            app.run_probes();
-        }
+        ui.horizontal(|ui| {
+            let can_validate = !app.probing && !app.loading_models && !app.selected_models.is_empty();
+            let label = if app.probing { tr(lang, "validating") } else { tr(lang, "validate") };
+            if sticker_button(ui, Variant::Primary, ButtonSize::Md, label, Some("play"), app.probing, can_validate).clicked() {
+                app.run_probes();
+            }
+            if app.probing
+                && sticker_button(ui, Variant::Danger, ButtonSize::Md, tr(lang, "stop"), Some("x"), false, true).clicked()
+            {
+                app.cancel_probe();
+            }
+        });
     });
 }

@@ -12,9 +12,19 @@ use std::thread;
 use std::time::Instant;
 
 pub(crate) enum Msg {
-    Models(Result<Vec<String>, String>),
-    Probe(ProbeResult),
-    ProbeDone,
+    Models { req_id: u64, result: Result<Vec<String>, String> },
+    Probe { run_id: u64, result: ProbeResult },
+    ProbeDone { run_id: u64 },
+}
+
+/// Estado de um run em curso. `cancel` é um canal `watch` que os workers
+/// observam para abortar probes pendentes quando o utilizador para ou troca
+/// de provider.
+pub(crate) struct ActiveRun {
+    pub(crate) id: u64,
+    pub(crate) provider: ProviderKind,
+    pub(crate) base_url: String,
+    pub(crate) cancel: tokio::sync::watch::Sender<bool>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -51,6 +61,9 @@ pub(crate) struct ApiVerifierApp {
     pub(crate) probing: bool,
     pub(crate) status: String,
     pub(crate) rx: Option<Receiver<Msg>>,
+    pub(crate) active_run: Option<ActiveRun>,
+    pub(crate) run_seq: u64,
+    pub(crate) models_req: u64,
     // filter + export
     pub(crate) filter_text: String,
     pub(crate) status_filter: Option<ProbeStatus>,
@@ -126,6 +139,9 @@ impl Default for ApiVerifierApp {
             probing: false,
             status: tr(lang, "status_ready").to_string(),
             rx: None,
+            active_run: None,
+            run_seq: 0,
+            models_req: 0,
             filter_text: String::new(),
             status_filter: None,
             concurrency,
@@ -231,6 +247,46 @@ impl ApiVerifierApp {
         }
     }
 
+    /// Troca de provider: cancela qualquer run/modelos em curso e limpa o estado
+    /// dessa fonte, para que a UI nunca fique bloqueada por probes pendentes.
+    pub(crate) fn select_provider(&mut self, k: ProviderKind) {
+        if self.selected_kind == Some(k) {
+            return;
+        }
+        self.cancel_probe();
+        self.models_req = self.models_req.wrapping_add(1);
+        self.loading_models = false;
+        self.selected_kind = Some(k);
+        self.base_url = k.default_base().to_string();
+        self.models.clear();
+        self.selected_models.clear();
+        self.select_all = false;
+        self.model_filter.clear();
+        self.probe_results.clear();
+        self.filter_text.clear();
+        self.status_filter = None;
+        self.last_scheduled = Some(Instant::now());
+        self.load_saved_key(k);
+    }
+
+    /// Pára o run em curso (se existir), abortando os probes ainda pendentes e
+    /// mantendo os resultados já concluídos visíveis. Runs parados não são
+    /// persistidos no histórico (fica incompleto).
+    pub(crate) fn cancel_probe(&mut self) {
+        if let Some(active) = self.active_run.take() {
+            let _ = active.cancel.send(true);
+        }
+        if !self.probing {
+            return;
+        }
+        self.probing = false;
+        self.rx = None;
+        self.probe_results.retain(|r| r.status != ProbeStatus::Pending);
+        let msg = tr(self.lang, "probe_stopped").to_string();
+        self.status = msg.clone();
+        self.toast(msg);
+    }
+
     pub(crate) fn fetch_models(&mut self) {
         let Some(p) = self.provider() else {
             self.status = tr(self.lang, "status_select_provider").to_string();
@@ -248,13 +304,16 @@ impl ApiVerifierApp {
         self.status = tr(self.lang, "status_loading_models").to_string();
         self.models.clear();
         self.selected_models.clear();
+        self.select_all = false;
         self.probe_results.clear();
+        let req_id = self.models_req.wrapping_add(1);
+        self.models_req = req_id;
         let (tx, rx): (Sender<Msg>, Receiver<Msg>) = channel();
         self.rx = Some(rx);
         thread::spawn(move || {
             let rt = tokio::runtime::Runtime::new().unwrap();
-            let res = rt.block_on(fetch_models_list(&p));
-            let _ = tx.send(Msg::Models(res));
+            let result = rt.block_on(fetch_models_list(&p));
+            let _ = tx.send(Msg::Models { req_id, result });
         });
     }
 
@@ -278,6 +337,7 @@ impl ApiVerifierApp {
         }
         self.persist_key_if_enabled();
         self.probing = true;
+        self.last_scheduled = Some(Instant::now());
         self.probe_results = to_probe
             .iter()
             .map(|m| ProbeResult {
@@ -288,6 +348,15 @@ impl ApiVerifierApp {
             })
             .collect();
         self.status = fmt1(self.lang, "status_probing", to_probe.len());
+        let run_id = self.run_seq.wrapping_add(1);
+        self.run_seq = run_id;
+        let (cancel_tx, cancel_rx) = tokio::sync::watch::channel(false);
+        self.active_run = Some(ActiveRun {
+            id: run_id,
+            provider: p.kind,
+            base_url: p.base_url.clone(),
+            cancel: cancel_tx,
+        });
         let (tx, rx): (Sender<Msg>, Receiver<Msg>) = channel();
         self.rx = Some(rx);
         let concurrency = self.concurrency.clamp(1, 10);
@@ -305,28 +374,40 @@ impl ApiVerifierApp {
                     .build()
                     .unwrap();
                 let mut handles = vec![];
-                for model in to_probe.clone() {
+                for model in to_probe {
+                    if *cancel_rx.borrow() {
+                        break;
+                    }
                     let p = p.clone();
                     let client = client.clone();
                     let sem = sem.clone();
                     let tx = tx.clone();
+                    let mut cancel_rx = cancel_rx.clone();
                     handles.push(tokio::spawn(async move {
-                        let _permit = sem.acquire().await.unwrap();
-                        let start = Instant::now();
-                        let (status, err) = probe_one(&client, &p, &model, retries, probe_type).await;
-                        let latency = start.elapsed().as_millis();
-                        let _ = tx.send(Msg::Probe(ProbeResult {
-                            model,
-                            status,
-                            latency_ms: latency,
-                            error: err,
-                        }));
+                        let outcome = tokio::select! {
+                            _ = cancel_rx.changed() => None,
+                            res = async {
+                                let _permit = sem.acquire().await.unwrap();
+                                let start = Instant::now();
+                                let (status, err) = probe_one(&client, &p, &model, retries, probe_type).await;
+                                let latency = start.elapsed().as_millis();
+                                Some(ProbeResult {
+                                    model: model.clone(),
+                                    status,
+                                    latency_ms: latency,
+                                    error: err,
+                                })
+                            } => res,
+                        };
+                        if let Some(result) = outcome {
+                            let _ = tx.send(Msg::Probe { run_id, result });
+                        }
                     }));
                 }
                 for h in handles {
                     let _ = h.await;
                 }
-                let _ = tx.send(Msg::ProbeDone);
+                let _ = tx.send(Msg::ProbeDone { run_id });
             });
         });
     }
@@ -336,6 +417,9 @@ impl ApiVerifierApp {
     pub(crate) fn handle_probe_done(&mut self) {
         self.probing = false;
         self.rx = None;
+        let Some(active) = self.active_run.take() else {
+            return;
+        };
         let total = self.probe_results.len();
         let ok = self
             .probe_results
@@ -353,41 +437,40 @@ impl ApiVerifierApp {
             self.status = fmt2(self.lang, "status_probe_done", ok, total);
         }
         self.toast(fmt2(self.lang, "toast_probe_done", ok, total));
-        if let Some(k) = self.selected_kind {
-            let prev = load_latest_run(k.label()).ok().flatten();
-            let _ = save_run(k.label(), &self.base_url, &self.probe_results);
-            self.runs = load_runs().unwrap_or_default();
-            if let Some((_prev_id, prev_details)) = prev {
-                let mut changes: Vec<String> = vec![];
-                for r in &self.probe_results {
-                    if let Some(p) = prev_details.iter().find(|d| d.model == r.model) {
-                        if p.status != r.status {
-                            changes.push(fmt3(
-                                self.lang,
-                                "alert_change",
-                                &r.model,
-                                status_label(self.lang, p.status),
-                                status_label(self.lang, r.status),
-                            ));
-                            // O alerta guardado mantém os labels PT legados.
-                            log_alert(&r.model, p.status.label(), r.status.label());
-                        }
-                    } else {
-                        changes.push(fmt2(
+        let provider_key = active.provider.label();
+        let prev = load_latest_run(provider_key).ok().flatten();
+        let _ = save_run(provider_key, &active.base_url, &self.probe_results);
+        self.runs = load_runs().unwrap_or_default();
+        if let Some((_prev_id, prev_details)) = prev {
+            let mut changes: Vec<String> = vec![];
+            for r in &self.probe_results {
+                if let Some(p) = prev_details.iter().find(|d| d.model == r.model) {
+                    if p.status != r.status {
+                        changes.push(fmt3(
                             self.lang,
-                            "alert_new",
+                            "alert_change",
                             &r.model,
+                            status_label(self.lang, p.status),
                             status_label(self.lang, r.status),
                         ));
+                        // O alerta guardado mantém os labels PT legados.
+                        log_alert(&r.model, p.status.label(), r.status.label());
                     }
+                } else {
+                    changes.push(fmt2(
+                        self.lang,
+                        "alert_new",
+                        &r.model,
+                        status_label(self.lang, r.status),
+                    ));
                 }
-                if !changes.is_empty() {
-                    self.alerts = load_alerts().unwrap_or_default();
-                    let body = changes.join("\n");
-                    notify::notify_changes(tr(self.lang, "alert_notify_title"), &body);
-                    if notify::should_play(self.alert_sound, changes.len()) {
-                        notify::play_alert_sound();
-                    }
+            }
+            if !changes.is_empty() {
+                self.alerts = load_alerts().unwrap_or_default();
+                let body = changes.join("\n");
+                notify::notify_changes(tr(self.lang, "alert_notify_title"), &body);
+                if notify::should_play(self.alert_sound, changes.len()) {
+                    notify::play_alert_sound();
                 }
             }
         }
