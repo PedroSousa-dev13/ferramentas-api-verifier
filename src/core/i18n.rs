@@ -39,7 +39,12 @@ pub(crate) fn fmt1(lang: Lang, key: &str, a: impl std::fmt::Display) -> String {
 }
 
 /// Substitui dois `{}` no template traduzido.
-pub(crate) fn fmt2(lang: Lang, key: &str, a: impl std::fmt::Display, b: impl std::fmt::Display) -> String {
+pub(crate) fn fmt2(
+    lang: Lang,
+    key: &str,
+    a: impl std::fmt::Display,
+    b: impl std::fmt::Display,
+) -> String {
     tr(lang, key)
         .replacen("{}", &a.to_string(), 1)
         .replacen("{}", &b.to_string(), 1)
@@ -200,8 +205,12 @@ pub(crate) fn tr(lang: Lang, key: &str) -> &str {
         (En, "col_status") => "Status",
         (Pt, "empty_title") => "Ainda sem resultados",
         (En, "empty_title") => "No results yet",
-        (Pt, "empty_body") => "escolhe um provider, cola a chave e carrega os modelos — o resto é contigo",
-        (En, "empty_body") => "pick a provider, paste your key and load the models — the rest is up to you",
+        (Pt, "empty_body") => {
+            "escolhe um provider, cola a chave e carrega os modelos — o resto é contigo"
+        }
+        (En, "empty_body") => {
+            "pick a provider, paste your key and load the models — the rest is up to you"
+        }
         (Pt, "no_results") => "Nenhum resultado ainda. Configura um provider e valida modelos.",
         (En, "no_results") => "No results yet. Configure a provider and validate models.",
         // Estados

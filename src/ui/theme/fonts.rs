@@ -66,15 +66,42 @@ pub(crate) fn build_fonts() -> FontDefinitions {
         fd.font_data
             .insert(name.to_string(), Arc::new(FontData::from_static(bytes)));
     };
-    add("sniglet", include_bytes!("../../../assets/fonts/Sniglet-ExtraBold.ttf"));
-    add("gochi", include_bytes!("../../../assets/fonts/GochiHand-Regular.ttf"));
-    add("spacemono", include_bytes!("../../../assets/fonts/SpaceMono-Regular.ttf"));
-    add("spacemono_bold", include_bytes!("../../../assets/fonts/SpaceMono-Bold.ttf"));
-    add("spacemono_italic", include_bytes!("../../../assets/fonts/SpaceMono-BoldItalic.ttf"));
-    add("nunito", include_bytes!("../../../assets/fonts/Nunito-Regular.ttf"));
-    add("nunito_semi", include_bytes!("../../../assets/fonts/Nunito-SemiBold.ttf"));
-    add("nunito_bold", include_bytes!("../../../assets/fonts/Nunito-Bold.ttf"));
-    add("chewy", include_bytes!("../../../assets/fonts/Chewy-Regular.ttf"));
+    add(
+        "sniglet",
+        include_bytes!("../../../assets/fonts/Sniglet-ExtraBold.ttf"),
+    );
+    add(
+        "gochi",
+        include_bytes!("../../../assets/fonts/GochiHand-Regular.ttf"),
+    );
+    add(
+        "spacemono",
+        include_bytes!("../../../assets/fonts/SpaceMono-Regular.ttf"),
+    );
+    add(
+        "spacemono_bold",
+        include_bytes!("../../../assets/fonts/SpaceMono-Bold.ttf"),
+    );
+    add(
+        "spacemono_italic",
+        include_bytes!("../../../assets/fonts/SpaceMono-BoldItalic.ttf"),
+    );
+    add(
+        "nunito",
+        include_bytes!("../../../assets/fonts/Nunito-Regular.ttf"),
+    );
+    add(
+        "nunito_semi",
+        include_bytes!("../../../assets/fonts/Nunito-SemiBold.ttf"),
+    );
+    add(
+        "nunito_bold",
+        include_bytes!("../../../assets/fonts/Nunito-Bold.ttf"),
+    );
+    add(
+        "chewy",
+        include_bytes!("../../../assets/fonts/Chewy-Regular.ttf"),
+    );
 
     let chain = |primary: &str, fallback: &Vec<String>| -> Vec<String> {
         let mut v = vec![primary.to_string()];
@@ -86,22 +113,32 @@ pub(crate) fn build_fonts() -> FontDefinitions {
         v
     };
 
-    fd.families.insert(fam(F_DISPLAY), chain("sniglet", &fallback_prop));
-    fd.families.insert(fam(F_HAND), chain("gochi", &fallback_prop));
-    fd.families.insert(fam(F_MONO), chain("spacemono", &fallback_mono));
-    fd.families.insert(fam(F_MONO_BOLD), chain("spacemono_bold", &fallback_mono));
-    fd.families.insert(fam(F_MONO_ITALIC), chain("spacemono_italic", &fallback_mono));
-    fd.families.insert(fam(F_BODY), chain("nunito", &fallback_prop));
-    fd.families.insert(fam(F_BODY_SEMI), chain("nunito_semi", &fallback_prop));
-    fd.families.insert(fam(F_BODY_BOLD), chain("nunito_bold", &fallback_prop));
-    fd.families.insert(fam(F_LOGO), chain("chewy", &fallback_prop));
+    fd.families
+        .insert(fam(F_DISPLAY), chain("sniglet", &fallback_prop));
+    fd.families
+        .insert(fam(F_HAND), chain("gochi", &fallback_prop));
+    fd.families
+        .insert(fam(F_MONO), chain("spacemono", &fallback_mono));
+    fd.families
+        .insert(fam(F_MONO_BOLD), chain("spacemono_bold", &fallback_mono));
+    fd.families.insert(
+        fam(F_MONO_ITALIC),
+        chain("spacemono_italic", &fallback_mono),
+    );
+    fd.families
+        .insert(fam(F_BODY), chain("nunito", &fallback_prop));
+    fd.families
+        .insert(fam(F_BODY_SEMI), chain("nunito_semi", &fallback_prop));
+    fd.families
+        .insert(fam(F_BODY_BOLD), chain("nunito_bold", &fallback_prop));
+    fd.families
+        .insert(fam(F_LOGO), chain("chewy", &fallback_prop));
 
     // Famílias por omissão do egui também usam Nunito/Space Mono.
-    fd.families.insert(
-        FontFamily::Proportional,
-        chain("nunito", &fallback_prop),
-    );
-    fd.families.insert(FontFamily::Monospace, chain("spacemono", &fallback_mono));
+    fd.families
+        .insert(FontFamily::Proportional, chain("nunito", &fallback_prop));
+    fd.families
+        .insert(FontFamily::Monospace, chain("spacemono", &fallback_mono));
     fd
 }
 

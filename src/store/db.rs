@@ -91,7 +91,12 @@ pub(crate) fn save_setting(key: &str, value: &str) {
 
 pub(crate) fn load_setting(key: &str) -> Option<String> {
     let conn = open_db().ok()?;
-    conn.query_row("SELECT value FROM settings WHERE key=?1", rusqlite::params![key], |r| r.get(0)).ok()
+    conn.query_row(
+        "SELECT value FROM settings WHERE key=?1",
+        rusqlite::params![key],
+        |r| r.get(0),
+    )
+    .ok()
 }
 
 pub(crate) fn log_alert(model: &str, from: &str, to: &str) {
@@ -104,10 +109,17 @@ pub(crate) fn log_alert(model: &str, from: &str, to: &str) {
     }
 }
 
-pub(crate) fn save_run(provider: &str, base_url: &str, results: &[ProbeResult]) -> rusqlite::Result<i64> {
+pub(crate) fn save_run(
+    provider: &str,
+    base_url: &str,
+    results: &[ProbeResult],
+) -> rusqlite::Result<i64> {
     let conn = open_db()?;
     let now = chrono_now();
-    let ok_count = results.iter().filter(|r| r.status == ProbeStatus::Ok).count() as i64;
+    let ok_count = results
+        .iter()
+        .filter(|r| r.status == ProbeStatus::Ok)
+        .count() as i64;
     conn.execute(
         "INSERT INTO runs (provider, base_url, started_at, finished_at, total, ok_count) VALUES (?1,?2,?3,?4,?5,?6)",
         params![provider, base_url, now, now, results.len() as i64, ok_count],
@@ -124,7 +136,8 @@ pub(crate) fn save_run(provider: &str, base_url: &str, results: &[ProbeResult]) 
 
 pub(crate) fn load_latest_run(provider: &str) -> rusqlite::Result<Option<(i64, Vec<RunDetail>)>> {
     let conn = open_db()?;
-    let mut stmt = conn.prepare("SELECT id FROM runs WHERE provider=?1 ORDER BY id DESC LIMIT 1")?;
+    let mut stmt =
+        conn.prepare("SELECT id FROM runs WHERE provider=?1 ORDER BY id DESC LIMIT 1")?;
     let mut rows = stmt.query(params![provider])?;
     if let Some(row) = rows.next()? {
         let id: i64 = row.get(0)?;
@@ -136,7 +149,9 @@ pub(crate) fn load_latest_run(provider: &str) -> rusqlite::Result<Option<(i64, V
 
 pub(crate) fn load_runs() -> rusqlite::Result<Vec<RunRecord>> {
     let conn = open_db()?;
-    let mut stmt = conn.prepare("SELECT id, provider, started_at, total, ok_count FROM runs ORDER BY id DESC LIMIT 100")?;
+    let mut stmt = conn.prepare(
+        "SELECT id, provider, started_at, total, ok_count FROM runs ORDER BY id DESC LIMIT 100",
+    )?;
     let rows = stmt.query_map([], |row| {
         Ok(RunRecord {
             id: row.get(0)?,
@@ -155,7 +170,9 @@ pub(crate) fn load_runs() -> rusqlite::Result<Vec<RunRecord>> {
 
 pub(crate) fn load_run_details(run_id: i64) -> rusqlite::Result<Vec<RunDetail>> {
     let conn = open_db()?;
-    let mut stmt = conn.prepare("SELECT model, status, latency_ms, error FROM probe_results WHERE run_id=?1 ORDER BY id")?;
+    let mut stmt = conn.prepare(
+        "SELECT model, status, latency_ms, error FROM probe_results WHERE run_id=?1 ORDER BY id",
+    )?;
     let rows = stmt.query_map(params![run_id], |row| {
         let status_str: String = row.get(1)?;
         Ok(RunDetail {
@@ -173,18 +190,27 @@ pub(crate) fn load_run_details(run_id: i64) -> rusqlite::Result<Vec<RunDetail>> 
 }
 
 pub(crate) fn recently_checked(provider: &str, model: &str, hours: u64) -> bool {
-    let Ok(conn) = open_db() else { return false; };
+    let Ok(conn) = open_db() else {
+        return false;
+    };
     // find latest run for provider
-    let mut stmt = match conn.prepare("SELECT id, started_at FROM runs WHERE provider=?1 ORDER BY id DESC LIMIT 1") {
+    let mut stmt = match conn
+        .prepare("SELECT id, started_at FROM runs WHERE provider=?1 ORDER BY id DESC LIMIT 1")
+    {
         Ok(s) => s,
         Err(_) => return false,
     };
     let row = stmt.query_row(rusqlite::params![provider], |r| {
         Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?))
     });
-    let Ok((run_id, started_at)) = row else { return false; };
+    let Ok((run_id, started_at)) = row else {
+        return false;
+    };
     let checked_secs: u64 = started_at.parse().unwrap_or(0);
-    let now_secs = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs();
+    let now_secs = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_secs();
     if now_secs.saturating_sub(checked_secs) > hours * 3600 {
         return false;
     }
@@ -201,7 +227,9 @@ pub(crate) fn recently_checked(provider: &str, model: &str, hours: u64) -> bool 
 
 pub(crate) fn load_alerts() -> rusqlite::Result<Vec<AlertRecord>> {
     let conn = open_db()?;
-    let mut stmt = conn.prepare("SELECT ts, model, from_status, to_status FROM alerts ORDER BY id DESC LIMIT 200")?;
+    let mut stmt = conn.prepare(
+        "SELECT ts, model, from_status, to_status FROM alerts ORDER BY id DESC LIMIT 200",
+    )?;
     let rows = stmt.query_map([], |row| {
         Ok(AlertRecord {
             ts: row.get(0)?,
@@ -220,6 +248,9 @@ pub(crate) fn load_alerts() -> rusqlite::Result<Vec<AlertRecord>> {
 pub(crate) fn chrono_now() -> String {
     // simple local timestamp without chrono crate dep (avoid adding)
     use std::time::{SystemTime, UNIX_EPOCH};
-    let secs = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_secs();
+    let secs = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap()
+        .as_secs();
     format!("{}", secs)
 }

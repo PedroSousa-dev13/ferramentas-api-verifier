@@ -7,7 +7,10 @@ use crate::ui::kit::{
     badge, card, card_title, empty_state, section_heading, status_badge, CardTone, Doodle, Tone,
 };
 use crate::ui::theme::{self, font_body, font_display, font_mono, font_mono_bold};
-use eframe::egui::{self, Align, Align2, CursorIcon, Frame, Layout, Margin, Pos2, RichText, ScrollArea, Sense, Stroke, Ui, Vec2};
+use eframe::egui::{
+    self, Align, Align2, CursorIcon, Frame, Layout, Margin, Pos2, RichText, ScrollArea, Sense,
+    Stroke, Ui, Vec2,
+};
 
 pub(crate) fn format_ts(ts: &str) -> String {
     if let Ok(secs) = ts.parse::<i64>() {
@@ -27,9 +30,16 @@ pub(crate) fn mini_progress(ui: &mut Ui, ok: i64, total: i64, width: f32) {
     let p = ui.painter();
     p.rect_filled(rect, 4, t.field);
     p.rect_stroke(rect, 4, Stroke::new(1.5, t.line), egui::StrokeKind::Inside);
-    let frac = if total > 0 { (ok as f32 / total as f32).clamp(0.0, 1.0) } else { 0.0 };
+    let frac = if total > 0 {
+        (ok as f32 / total as f32).clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
     if frac > 0.0 {
-        let fill = egui::Rect::from_min_size(rect.min + Vec2::splat(2.0), Vec2::new((rect.width() - 4.0) * frac, rect.height() - 4.0));
+        let fill = egui::Rect::from_min_size(
+            rect.min + Vec2::splat(2.0),
+            Vec2::new((rect.width() - 4.0) * frac, rect.height() - 4.0),
+        );
         p.rect_filled(fill, 3, t.success);
     }
 }
@@ -37,10 +47,20 @@ pub(crate) fn mini_progress(ui: &mut Ui, ok: i64, total: i64, width: f32) {
 pub(crate) fn show(app: &mut ApiVerifierApp, ui: &mut Ui) {
     let t = theme::current_ui(ui);
     let lang = app.lang;
-    section_heading(ui, tr(lang, "kicker_history"), tr(lang, "nav_history"), None);
+    section_heading(
+        ui,
+        tr(lang, "kicker_history"),
+        tr(lang, "nav_history"),
+        None,
+    );
     ui.add_space(12.0);
     if app.runs.is_empty() {
-        empty_state(ui, tr(lang, "history_empty_title"), tr(lang, "history_empty_body"), Doodle::Sparkles);
+        empty_state(
+            ui,
+            tr(lang, "history_empty_title"),
+            tr(lang, "history_empty_body"),
+            Doodle::Sparkles,
+        );
         return;
     }
     let runs: Vec<RunRecord> = app.runs.clone();
@@ -61,15 +81,31 @@ pub(crate) fn show(app: &mut ApiVerifierApp, ui: &mut Ui) {
                         .show(ui, |ui| {
                             ui.set_min_width(ui.available_width());
                             ui.horizontal(|ui| {
-                                ui.label(RichText::new(&r.provider).font(font_display(16.0)).color(t.accent_text));
-                                ui.label(RichText::new(format!("#{}", r.id)).font(font_mono(11.5)).color(t.faint));
+                                ui.label(
+                                    RichText::new(&r.provider)
+                                        .font(font_display(16.0))
+                                        .color(t.accent_text),
+                                );
+                                ui.label(
+                                    RichText::new(format!("#{}", r.id))
+                                        .font(font_mono(11.5))
+                                        .color(t.faint),
+                                );
                                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                                    ui.label(RichText::new(format_ts(&r.started_at)).font(font_mono(11.0)).color(t.faint));
+                                    ui.label(
+                                        RichText::new(format_ts(&r.started_at))
+                                            .font(font_mono(11.0))
+                                            .color(t.faint),
+                                    );
                                 });
                             });
                             ui.add_space(4.0);
                             ui.horizontal(|ui| {
-                                let tone = if r.ok_count == r.total && r.total > 0 { Tone::Success } else { Tone::Pink };
+                                let tone = if r.ok_count == r.total && r.total > 0 {
+                                    Tone::Success
+                                } else {
+                                    Tone::Pink
+                                };
                                 badge(ui, tone, &format!("{}/{} OK", r.ok_count, r.total));
                                 mini_progress(ui, r.ok_count, r.total, 110.0);
                             });
@@ -108,7 +144,11 @@ pub(crate) fn show(app: &mut ApiVerifierApp, ui: &mut Ui) {
                         crate::ui::kit::annotation(ui, tr(lang, "history_select_hint"), t.cyan);
                     } else {
                         for (idx, d) in details.iter().enumerate() {
-                            let bg = if idx % 2 == 0 { t.surface_hi } else { t.surface };
+                            let bg = if idx % 2 == 0 {
+                                t.surface_hi
+                            } else {
+                                t.surface
+                            };
                             Frame::new()
                                 .fill(bg)
                                 .corner_radius(10)
@@ -117,21 +157,30 @@ pub(crate) fn show(app: &mut ApiVerifierApp, ui: &mut Ui) {
                                     ui.horizontal(|ui| {
                                         let mr = ui.add(
                                             egui::Label::new(
-                                                RichText::new(&d.model).font(font_mono(12.5)).color(t.text),
+                                                RichText::new(&d.model)
+                                                    .font(font_mono(12.5))
+                                                    .color(t.text),
                                             )
                                             .truncate(),
                                         );
                                         if !d.error.is_empty() {
                                             mr.on_hover_text(&d.error);
                                         }
-                                        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                                            ui.label(
-                                                RichText::new(format!("{} ms", d.latency_ms))
-                                                    .font(font_mono_bold(11.5))
-                                                    .color(t.muted),
-                                            );
-                                            status_badge(ui, d.status, status_label(lang, d.status));
-                                        });
+                                        ui.with_layout(
+                                            Layout::right_to_left(Align::Center),
+                                            |ui| {
+                                                ui.label(
+                                                    RichText::new(format!("{} ms", d.latency_ms))
+                                                        .font(font_mono_bold(11.5))
+                                                        .color(t.muted),
+                                                );
+                                                status_badge(
+                                                    ui,
+                                                    d.status,
+                                                    status_label(lang, d.status),
+                                                );
+                                            },
+                                        );
                                     });
                                 });
                         }

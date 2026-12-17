@@ -102,7 +102,8 @@ pub(crate) fn spinner(ui: &Ui, center: Pos2, radius: f32, color: Color32, width:
             center + egui::vec2(a.cos(), a.sin()) * radius
         })
         .collect();
-    ui.painter().add(Shape::line(pts, Stroke::new(width, color)));
+    ui.painter()
+        .add(Shape::line(pts, Stroke::new(width, color)));
     ui.ctx().request_repaint();
 }
 
@@ -125,18 +126,31 @@ pub(crate) fn sticker_button(
         .layout_no_wrap(label.to_string(), font.clone(), lk.text)
         .size()
         .x;
-    let icon_sz = if icon.is_some() || loading { h * 0.42 } else { 0.0 };
-    let gap = if icon_sz > 0.0 && !label.is_empty() { 8.0 } else { 0.0 };
+    let icon_sz = if icon.is_some() || loading {
+        h * 0.42
+    } else {
+        0.0
+    };
+    let gap = if icon_sz > 0.0 && !label.is_empty() {
+        8.0
+    } else {
+        0.0
+    };
     let w = (text_w + icon_sz + gap + size.pad() * 2.0).max(h);
 
     let extra = 7.0;
-    let sense = if enabled { Sense::click() } else { Sense::hover() };
+    let sense = if enabled {
+        Sense::click()
+    } else {
+        Sense::hover()
+    };
     let (alloc, mut resp) = ui.allocate_exact_size(Vec2::new(w, h + extra), sense);
     let id = resp.id;
 
     let anim = theme::animations_enabled(ui.ctx());
     let hover = if anim {
-        ui.ctx().animate_bool_with_time(id.with("hov"), resp.hovered() && enabled, 0.14)
+        ui.ctx()
+            .animate_bool_with_time(id.with("hov"), resp.hovered() && enabled, 0.14)
     } else if resp.hovered() && enabled {
         1.0
     } else {
@@ -221,7 +235,11 @@ pub(crate) fn icon_button(
     let t = theme::current_ui(ui);
     let lk = look(&t, variant);
     let size = 36.0;
-    let sense = if enabled { Sense::click() } else { Sense::hover() };
+    let sense = if enabled {
+        Sense::click()
+    } else {
+        Sense::hover()
+    };
     let (rect, resp) = ui.allocate_exact_size(Vec2::splat(size), sense);
     let hover = resp.hovered() && enabled;
     let painter = ui.painter();

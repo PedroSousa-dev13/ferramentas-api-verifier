@@ -20,17 +20,25 @@ pub(crate) async fn probe_one(
                     "model": model,
                     "input": "hi"
                 });
-                let mut req = client.post(&url).header("content-type", "application/json").json(&body);
+                let mut req = client
+                    .post(&url)
+                    .header("content-type", "application/json")
+                    .json(&body);
                 if p.kind.is_anthropic() {
-                    req = req.header("x-api-key", &p.api_key).header("anthropic-version", "2023-06-01");
+                    req = req
+                        .header("x-api-key", &p.api_key)
+                        .header("anthropic-version", "2023-06-01");
                 } else {
                     req = req.bearer_auth(&p.api_key);
                 }
                 let resp = req.send().await;
                 match resp {
                     Err(e) => {
-                        if e.is_timeout() { (ProbeStatus::Inconclusive, "timeout".to_string()) }
-                        else { (ProbeStatus::Inconclusive, e.to_string()) }
+                        if e.is_timeout() {
+                            (ProbeStatus::Inconclusive, "timeout".to_string())
+                        } else {
+                            (ProbeStatus::Inconclusive, e.to_string())
+                        }
                     }
                     Ok(r) => {
                         let status = r.status();
@@ -104,7 +112,9 @@ pub(crate) async fn probe_one(
     last
 }
 
-pub(crate) async fn classify(resp: Result<reqwest::Response, reqwest::Error>) -> (ProbeStatus, String) {
+pub(crate) async fn classify(
+    resp: Result<reqwest::Response, reqwest::Error>,
+) -> (ProbeStatus, String) {
     match resp {
         Err(e) => {
             if e.is_timeout() {
@@ -134,9 +144,7 @@ pub(crate) async fn classify(resp: Result<reqwest::Response, reqwest::Error>) ->
                 } else if body_text.contains("\"content\"") {
                     serde_json::from_str::<serde_json::Value>(&body_text)
                         .ok()
-                        .and_then(|v| {
-                            Some(v.get("content")?.as_array().is_some())
-                        })
+                        .and_then(|v| Some(v.get("content")?.as_array().is_some()))
                         .unwrap_or(false)
                 } else {
                     // fallback: any 200 with a body
@@ -199,7 +207,11 @@ pub(crate) fn extract_anthropic_content(body: &str) -> Option<String> {
 
 pub(crate) fn extract_error(body: &str) -> String {
     if let Ok(v) = serde_json::from_str::<serde_json::Value>(body) {
-        if let Some(m) = v.get("error").and_then(|e| e.get("message")).and_then(|x| x.as_str()) {
+        if let Some(m) = v
+            .get("error")
+            .and_then(|e| e.get("message"))
+            .and_then(|x| x.as_str())
+        {
             return m.to_string();
         }
         if let Some(m) = v.get("message").and_then(|x| x.as_str()) {
@@ -252,8 +264,14 @@ mod tests {
 
     #[test]
     fn probe_status_roundtrip() {
-        assert_eq!(ProbeStatus::from_str(ProbeStatus::Ok.as_str()), ProbeStatus::Ok);
-        assert_eq!(ProbeStatus::from_str(ProbeStatus::RateLimited.as_str()), ProbeStatus::RateLimited);
+        assert_eq!(
+            ProbeStatus::from_str(ProbeStatus::Ok.as_str()),
+            ProbeStatus::Ok
+        );
+        assert_eq!(
+            ProbeStatus::from_str(ProbeStatus::RateLimited.as_str()),
+            ProbeStatus::RateLimited
+        );
     }
 
     #[tokio::test]
@@ -285,7 +303,10 @@ mod tests {
         let server = MockServer::start().await;
         Mock::given(method("POST"))
             .and(path("/chat/completions"))
-            .respond_with(ResponseTemplate::new(404).set_body_json(serde_json::json!({"error":{"message":"not found"}})))
+            .respond_with(
+                ResponseTemplate::new(404)
+                    .set_body_json(serde_json::json!({"error":{"message":"not found"}})),
+            )
             .mount(&server)
             .await;
         let p = Provider {

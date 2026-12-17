@@ -14,10 +14,20 @@ use eframe::egui::{self, Align, Frame, Layout, Margin, RichText, ScrollArea, Ui}
 pub(crate) fn show(app: &mut ApiVerifierApp, ui: &mut Ui) {
     let t = theme::current_ui(ui);
     let lang = app.lang;
-    section_heading(ui, tr(lang, "kicker_compare"), tr(lang, "nav_compare"), None);
+    section_heading(
+        ui,
+        tr(lang, "kicker_compare"),
+        tr(lang, "nav_compare"),
+        None,
+    );
     ui.add_space(12.0);
     if app.runs.len() < 2 {
-        empty_state(ui, tr(lang, "compare_empty_title"), tr(lang, "compare_empty_body"), Doodle::Sparkles);
+        empty_state(
+            ui,
+            tr(lang, "compare_empty_title"),
+            tr(lang, "compare_empty_body"),
+            Doodle::Sparkles,
+        );
         return;
     }
     let runs: Vec<RunRecord> = app.runs.clone();
@@ -74,7 +84,11 @@ pub(crate) fn show(app: &mut ApiVerifierApp, ui: &mut Ui) {
                         (Some(_), None) => (Some(tr(lang, "compare_removed")), true),
                         (None, None) => (None, false),
                     };
-                    let bg = if idx % 2 == 0 { t.surface_hi } else { t.surface };
+                    let bg = if idx % 2 == 0 {
+                        t.surface_hi
+                    } else {
+                        t.surface
+                    };
                     Frame::new()
                         .fill(bg)
                         .corner_radius(10)
@@ -89,7 +103,9 @@ pub(crate) fn show(app: &mut ApiVerifierApp, ui: &mut Ui) {
                                     |ui| {
                                         ui.add(
                                             egui::Label::new(
-                                                RichText::new(m).font(font_mono(12.5)).color(t.text),
+                                                RichText::new(m)
+                                                    .font(font_mono(12.5))
+                                                    .color(t.text),
                                             )
                                             .truncate(),
                                         );
@@ -98,13 +114,19 @@ pub(crate) fn show(app: &mut ApiVerifierApp, ui: &mut Ui) {
                                 if let Some(s) = x {
                                     status_badge(ui, s.status, status_label(lang, s.status));
                                 } else {
-                                    ui.label(RichText::new("—").font(font_mono(12.0)).color(t.faint));
+                                    ui.label(
+                                        RichText::new("—").font(font_mono(12.0)).color(t.faint),
+                                    );
                                 }
-                                ui.label(RichText::new("→").font(font_mono_bold(12.5)).color(t.faint));
+                                ui.label(
+                                    RichText::new("→").font(font_mono_bold(12.5)).color(t.faint),
+                                );
                                 if let Some(s) = y {
                                     status_badge(ui, s.status, status_label(lang, s.status));
                                 } else {
-                                    ui.label(RichText::new("—").font(font_mono(12.0)).color(t.faint));
+                                    ui.label(
+                                        RichText::new("—").font(font_mono(12.0)).color(t.faint),
+                                    );
                                 }
                                 if let Some(k) = kind {
                                     if changed {
@@ -136,7 +158,11 @@ fn picker(app: &mut ApiVerifierApp, ui: &mut Ui, id: &str, title: &str, runs: &[
         ui.set_min_width(ui.available_width());
         crate::ui::kit::card::field_label(ui, title);
         ui.add_space(4.0);
-        let current = if id == "a" { app.diff_run_a } else { app.diff_run_b };
+        let current = if id == "a" {
+            app.diff_run_a
+        } else {
+            app.diff_run_b
+        };
         let selected = current
             .and_then(|cid| runs.iter().find(|r| r.id == cid))
             .map(|r| format!("#{} {} · {}", r.id, r.provider, format_ts(&r.started_at)))

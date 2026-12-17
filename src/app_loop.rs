@@ -31,7 +31,8 @@ impl eframe::App for ApiVerifierApp {
             while let Ok(ev) = rx.try_recv() {
                 match ev {
                     TrayEvent::Show => {
-                        ui.ctx().send_viewport_cmd(egui::ViewportCommand::Visible(true));
+                        ui.ctx()
+                            .send_viewport_cmd(egui::ViewportCommand::Visible(true));
                         ui.ctx().send_viewport_cmd(egui::ViewportCommand::Focus);
                         self.tray_hidden = false;
                     }
@@ -101,7 +102,11 @@ impl eframe::App for ApiVerifierApp {
                     if self.active_run.as_ref().map(|a| a.id) != Some(run_id) {
                         continue;
                     }
-                    if let Some(slot) = self.probe_results.iter_mut().find(|x| x.model == result.model) {
+                    if let Some(slot) = self
+                        .probe_results
+                        .iter_mut()
+                        .find(|x| x.model == result.model)
+                    {
                         *slot = result;
                     }
                 }

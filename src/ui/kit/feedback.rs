@@ -6,7 +6,13 @@ use eframe::egui::{
 };
 
 /// Rabisco sinusoidal horizontal.
-pub(crate) fn squiggle(painter: &egui::Painter, start: Pos2, width: f32, color: Color32, stroke: f32) {
+pub(crate) fn squiggle(
+    painter: &egui::Painter,
+    start: Pos2,
+    width: f32,
+    color: Color32,
+    stroke: f32,
+) {
     let n = ((width / 4.0).max(8.0)) as usize;
     let pts: Vec<Pos2> = (0..=n)
         .map(|i| {
@@ -24,12 +30,24 @@ pub(crate) fn star(painter: &egui::Painter, center: Pos2, r: f32, color: Color32
     painter.line_segment([center - Vec2::new(r, 0.0), center + Vec2::new(r, 0.0)], s);
     painter.line_segment([center - Vec2::new(0.0, r), center + Vec2::new(0.0, r)], s);
     let d = r * 0.45;
-    painter.line_segment([center - Vec2::new(d, d), center + Vec2::new(d, d)], Stroke::new(1.4, color));
-    painter.line_segment([center - Vec2::new(d, -d), center + Vec2::new(d, -d)], Stroke::new(1.4, color));
+    painter.line_segment(
+        [center - Vec2::new(d, d), center + Vec2::new(d, d)],
+        Stroke::new(1.4, color),
+    );
+    painter.line_segment(
+        [center - Vec2::new(d, -d), center + Vec2::new(d, -d)],
+        Stroke::new(1.4, color),
+    );
 }
 
 /// Seta curva (bezier quadrática) com ponta.
-pub(crate) fn curved_arrow(painter: &egui::Painter, from: Pos2, to: Pos2, bend: Vec2, color: Color32) {
+pub(crate) fn curved_arrow(
+    painter: &egui::Painter,
+    from: Pos2,
+    to: Pos2,
+    bend: Vec2,
+    color: Color32,
+) {
     let ctrl = (from + to.to_vec2()) / 2.0 + bend;
     let n = 20;
     let pts: Vec<Pos2> = (0..=n)
@@ -49,7 +67,10 @@ pub(crate) fn curved_arrow(painter: &egui::Painter, from: Pos2, to: Pos2, bend: 
         let rot = egui::emath::Rot2::from_angle(0.5);
         let len = 9.0;
         painter.line_segment([tip, tip - rot * dir * len], Stroke::new(2.2, color));
-        painter.line_segment([tip, tip - rot.inverse() * dir * len], Stroke::new(2.2, color));
+        painter.line_segment(
+            [tip, tip - rot.inverse() * dir * len],
+            Stroke::new(2.2, color),
+        );
     }
 }
 
@@ -67,13 +88,28 @@ pub(crate) fn dashed_rect(painter: &egui::Painter, rect: Rect, radius: f32, stro
     // começa no topo-esquerda (fim do arco) e percorre no sentido horário
     pts.push(Pos2::new(rect.left() + r, rect.top()));
     pts.push(Pos2::new(rect.right() - r, rect.top()));
-    arc(rect.right() - r, rect.top() + r, -std::f32::consts::FRAC_PI_2, &mut pts);
+    arc(
+        rect.right() - r,
+        rect.top() + r,
+        -std::f32::consts::FRAC_PI_2,
+        &mut pts,
+    );
     pts.push(Pos2::new(rect.right(), rect.bottom() - r));
     arc(rect.right() - r, rect.bottom() - r, 0.0, &mut pts);
     pts.push(Pos2::new(rect.left() + r, rect.bottom()));
-    arc(rect.left() + r, rect.bottom() - r, std::f32::consts::FRAC_PI_2, &mut pts);
+    arc(
+        rect.left() + r,
+        rect.bottom() - r,
+        std::f32::consts::FRAC_PI_2,
+        &mut pts,
+    );
     pts.push(Pos2::new(rect.left(), rect.top() + r));
-    arc(rect.left() + r, rect.top() + r, std::f32::consts::PI, &mut pts);
+    arc(
+        rect.left() + r,
+        rect.top() + r,
+        std::f32::consts::PI,
+        &mut pts,
+    );
 
     let dash = 10.0;
     let gap = 7.0;
@@ -90,10 +126,7 @@ pub(crate) fn dashed_rect(painter: &egui::Painter, rect: Rect, radius: f32, stro
         while traveled < seg_len {
             let step = remaining.min(seg_len - traveled);
             if draw {
-                painter.line_segment(
-                    [a + dir * traveled, a + dir * (traveled + step)],
-                    stroke,
-                );
+                painter.line_segment([a + dir * traveled, a + dir * (traveled + step)], stroke);
             }
             traveled += step;
             remaining -= step;
@@ -124,12 +157,7 @@ pub(crate) fn empty_state(ui: &mut Ui, title: &str, body: &str, doodle: Doodle) 
     let height = 196.0;
     let (rect, _) = ui.allocate_exact_size(Vec2::new(width, height), Sense::hover());
     let p = ui.painter();
-    dashed_rect(
-        p,
-        rect.shrink(2.0),
-        24.0,
-        Stroke::new(2.0, t.line_strong),
-    );
+    dashed_rect(p, rect.shrink(2.0), 24.0, Stroke::new(2.0, t.line_strong));
     let cx = rect.center().x;
     match doodle {
         Doodle::Sparkles => {
@@ -138,7 +166,13 @@ pub(crate) fn empty_state(ui: &mut Ui, title: &str, body: &str, doodle: Doodle) 
             star(p, Pos2::new(cx + 90.0, rect.bottom() - 42.0), 6.0, t.yellow);
         }
         Doodle::Wave => {
-            squiggle(p, Pos2::new(cx - 70.0, rect.bottom() - 38.0), 140.0, t.cyan, 2.5);
+            squiggle(
+                p,
+                Pos2::new(cx - 70.0, rect.bottom() - 38.0),
+                140.0,
+                t.cyan,
+                2.5,
+            );
         }
         Doodle::ArrowUp => {
             curved_arrow(
@@ -154,11 +188,24 @@ pub(crate) fn empty_state(ui: &mut Ui, title: &str, body: &str, doodle: Doodle) 
     let title_galley = p.layout_no_wrap(title.to_string(), font_display(22.0), t.accent_text);
     let tw = title_galley.size().x;
     let ty = rect.center().y - 28.0;
-    p.galley(Pos2::new(cx - tw / 2.0, ty - title_galley.size().y / 2.0), title_galley, t.accent_text);
-    let body_galley = p.layout(body.to_string(), font_hand(16.5), t.cyan, (width - 80.0).max(120.0));
+    p.galley(
+        Pos2::new(cx - tw / 2.0, ty - title_galley.size().y / 2.0),
+        title_galley,
+        t.accent_text,
+    );
+    let body_galley = p.layout(
+        body.to_string(),
+        font_hand(16.5),
+        t.cyan,
+        (width - 80.0).max(120.0),
+    );
     let bw = body_galley.size().x;
     let bh = body_galley.size().y;
-    p.galley(Pos2::new(cx - bw / 2.0, ty + 22.0 - bh / 2.0 + 8.0), body_galley, t.cyan);
+    p.galley(
+        Pos2::new(cx - bw / 2.0, ty + 22.0 - bh / 2.0 + 8.0),
+        body_galley,
+        t.cyan,
+    );
 }
 
 /// Carta de toast (usado pelo shell): fundo amarelo, sombra rosa, texto escuro.
@@ -183,7 +230,9 @@ pub(crate) fn toast_card(ui: &mut Ui, text: &str, accent: Color32) {
             crate::ui::icons::paint_icon(ui, "sparkles", r, accent);
             ui.add(
                 egui::Label::new(
-                    RichText::new(text).font(font_body(14.0)).color(t.ink_on(t.yellow)),
+                    RichText::new(text)
+                        .font(font_body(14.0))
+                        .color(t.ink_on(t.yellow)),
                 )
                 .wrap(),
             );

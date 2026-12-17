@@ -12,9 +12,17 @@ use std::thread;
 use std::time::Instant;
 
 pub(crate) enum Msg {
-    Models { req_id: u64, result: Result<Vec<String>, String> },
-    Probe { run_id: u64, result: ProbeResult },
-    ProbeDone { run_id: u64 },
+    Models {
+        req_id: u64,
+        result: Result<Vec<String>, String>,
+    },
+    Probe {
+        run_id: u64,
+        result: ProbeResult,
+    },
+    ProbeDone {
+        run_id: u64,
+    },
 }
 
 /// Estado de um run em curso. `cancel` é um canal `watch` que os workers
@@ -113,17 +121,35 @@ pub(crate) struct ApiVerifierApp {
 impl Default for ApiVerifierApp {
     fn default() -> Self {
         let _ = init_db();
-        let concurrency: usize = load_setting("concurrency").and_then(|v| v.parse().ok()).unwrap_or(3);
-        let timeout_secs: u64 = load_setting("timeout_secs").and_then(|v| v.parse().ok()).unwrap_or(30);
-        let retries: usize = load_setting("retries").and_then(|v| v.parse().ok()).unwrap_or(2);
-        let schedule_enabled: bool = load_setting("schedule_enabled").map(|v| v == "1").unwrap_or(false);
-        let schedule_interval_min: u64 = load_setting("schedule_interval_min").and_then(|v| v.parse().ok()).unwrap_or(30);
-        let cache_enabled: bool = load_setting("cache_enabled").map(|v| v == "1").unwrap_or(false);
-        let cache_hours: u64 = load_setting("cache_hours").and_then(|v| v.parse().ok()).unwrap_or(24);
+        let concurrency: usize = load_setting("concurrency")
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(3);
+        let timeout_secs: u64 = load_setting("timeout_secs")
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(30);
+        let retries: usize = load_setting("retries")
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(2);
+        let schedule_enabled: bool = load_setting("schedule_enabled")
+            .map(|v| v == "1")
+            .unwrap_or(false);
+        let schedule_interval_min: u64 = load_setting("schedule_interval_min")
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(30);
+        let cache_enabled: bool = load_setting("cache_enabled")
+            .map(|v| v == "1")
+            .unwrap_or(false);
+        let cache_hours: u64 = load_setting("cache_hours")
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(24);
         let dark_mode: bool = load_setting("dark_mode").map(|v| v == "1").unwrap_or(true);
         let animations: bool = load_setting("animations").map(|v| v == "1").unwrap_or(true);
-        let show_splash: bool = load_setting("show_splash").map(|v| v == "1").unwrap_or(true);
-        let alert_sound: bool = load_setting("alert_sound").map(|v| v == "1").unwrap_or(false);
+        let show_splash: bool = load_setting("show_splash")
+            .map(|v| v == "1")
+            .unwrap_or(true);
+        let alert_sound: bool = load_setting("alert_sound")
+            .map(|v| v == "1")
+            .unwrap_or(false);
         let lang: Lang = Lang::from_str(&load_setting("lang").unwrap_or_else(|| "pt".to_string()));
         Self {
             selected_kind: None,
@@ -164,7 +190,11 @@ impl Default for ApiVerifierApp {
             tray_hidden: false,
             page: Page::Verify,
             toasts: Vec::new(),
-            stage: if show_splash { AppStage::Splash } else { AppStage::Main },
+            stage: if show_splash {
+                AppStage::Splash
+            } else {
+                AppStage::Main
+            },
             splash_started: Instant::now(),
             last_saved_toast: None,
             alerts: load_alerts().unwrap_or_default(),
@@ -190,7 +220,10 @@ impl ApiVerifierApp {
 
     /// Mostra um toast (auto-dismiss no shell).
     pub(crate) fn toast(&mut self, text: impl Into<String>) {
-        self.toasts.push(Toast { text: text.into(), born: Instant::now() });
+        self.toasts.push(Toast {
+            text: text.into(),
+            born: Instant::now(),
+        });
     }
 
     /// Persiste as definições atuais na tabela `settings`.
@@ -198,8 +231,14 @@ impl ApiVerifierApp {
         save_setting("concurrency", &self.concurrency.to_string());
         save_setting("timeout_secs", &self.timeout_secs.to_string());
         save_setting("retries", &self.retries.to_string());
-        save_setting("schedule_enabled", if self.schedule_enabled { "1" } else { "0" });
-        save_setting("schedule_interval_min", &self.schedule_interval_min.to_string());
+        save_setting(
+            "schedule_enabled",
+            if self.schedule_enabled { "1" } else { "0" },
+        );
+        save_setting(
+            "schedule_interval_min",
+            &self.schedule_interval_min.to_string(),
+        );
         save_setting("cache_enabled", if self.cache_enabled { "1" } else { "0" });
         save_setting("cache_hours", &self.cache_hours.to_string());
         save_setting("dark_mode", if self.dark_mode { "1" } else { "0" });
@@ -281,7 +320,8 @@ impl ApiVerifierApp {
         }
         self.probing = false;
         self.rx = None;
-        self.probe_results.retain(|r| r.status != ProbeStatus::Pending);
+        self.probe_results
+            .retain(|r| r.status != ProbeStatus::Pending);
         let msg = tr(self.lang, "probe_stopped").to_string();
         self.status = msg.clone();
         self.toast(msg);

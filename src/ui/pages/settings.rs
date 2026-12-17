@@ -4,16 +4,19 @@ use crate::app::ApiVerifierApp;
 use crate::core::i18n::{tr, Lang};
 use crate::core::provider::ProbeType;
 use crate::ui::kit::card::{card_title, field_label};
-use crate::ui::kit::{
-    card, select_chip, section_heading, stepper, toggle, CardTone,
-};
+use crate::ui::kit::{card, section_heading, select_chip, stepper, toggle, CardTone};
 use crate::ui::theme::{self, font_body, font_hand, font_mono};
 use eframe::egui::{RichText, ScrollArea, Ui};
 
 pub(crate) fn show(app: &mut ApiVerifierApp, ui: &mut Ui) {
     let t = theme::current_ui(ui);
     let lang = app.lang;
-    section_heading(ui, tr(lang, "kicker_settings"), tr(lang, "nav_settings"), None);
+    section_heading(
+        ui,
+        tr(lang, "kicker_settings"),
+        tr(lang, "nav_settings"),
+        None,
+    );
     ui.add_space(12.0);
     ScrollArea::vertical()
         .id_salt("settings_scroll")
@@ -28,10 +31,22 @@ pub(crate) fn show(app: &mut ApiVerifierApp, ui: &mut Ui) {
                     field_label(ui, tr(lang, "probe_type"));
                     ui.add_space(4.0);
                     ui.horizontal(|ui| {
-                        if select_chip(ui, app.probe_type == ProbeType::Chat, tr(lang, "probe_chat")).clicked() {
+                        if select_chip(
+                            ui,
+                            app.probe_type == ProbeType::Chat,
+                            tr(lang, "probe_chat"),
+                        )
+                        .clicked()
+                        {
                             app.probe_type = ProbeType::Chat;
                         }
-                        if select_chip(ui, app.probe_type == ProbeType::Embeddings, tr(lang, "probe_embeddings")).clicked() {
+                        if select_chip(
+                            ui,
+                            app.probe_type == ProbeType::Embeddings,
+                            tr(lang, "probe_embeddings"),
+                        )
+                        .clicked()
+                        {
                             app.probe_type = ProbeType::Embeddings;
                         }
                     });
@@ -64,7 +79,9 @@ pub(crate) fn show(app: &mut ApiVerifierApp, ui: &mut Ui) {
                     ui.set_min_width(ui.available_width());
                     card_title(ui, "timer", tr(lang, "group_schedule"));
                     ui.add_space(8.0);
-                    if toggle(ui, &mut app.schedule_enabled, tr(lang, "auto_validate"), "").changed() {
+                    if toggle(ui, &mut app.schedule_enabled, tr(lang, "auto_validate"), "")
+                        .changed()
+                    {
                         app.settings_dirty = true;
                         if app.schedule_enabled {
                             app.last_scheduled = Some(std::time::Instant::now());
@@ -78,7 +95,9 @@ pub(crate) fn show(app: &mut ApiVerifierApp, ui: &mut Ui) {
                             app.settings_dirty = true;
                         }
                         let last = match app.last_scheduled {
-                            Some(inst) => format!("{}: {}s", tr(lang, "last_run"), inst.elapsed().as_secs()),
+                            Some(inst) => {
+                                format!("{}: {}s", tr(lang, "last_run"), inst.elapsed().as_secs())
+                            }
                             None => tr(lang, "schedule_never").to_string(),
                         };
                         ui.label(RichText::new(last).font(font_hand(15.0)).color(t.cyan));
@@ -111,11 +130,15 @@ pub(crate) fn show(app: &mut ApiVerifierApp, ui: &mut Ui) {
                     field_label(ui, tr(lang, "theme"));
                     ui.add_space(4.0);
                     ui.horizontal(|ui| {
-                        if select_chip(ui, app.dark_mode, tr(lang, "theme_night")).clicked() && !app.dark_mode {
+                        if select_chip(ui, app.dark_mode, tr(lang, "theme_night")).clicked()
+                            && !app.dark_mode
+                        {
                             app.dark_mode = true;
                             app.settings_dirty = true;
                         }
-                        if select_chip(ui, !app.dark_mode, tr(lang, "theme_papel")).clicked() && app.dark_mode {
+                        if select_chip(ui, !app.dark_mode, tr(lang, "theme_papel")).clicked()
+                            && app.dark_mode
+                        {
                             app.dark_mode = false;
                             app.settings_dirty = true;
                         }
@@ -125,18 +148,33 @@ pub(crate) fn show(app: &mut ApiVerifierApp, ui: &mut Ui) {
                     ui.add_space(4.0);
                     ui.horizontal(|ui| {
                         for l in [Lang::Pt, Lang::En] {
-                            if select_chip(ui, app.lang == l, l.label()).clicked() && app.lang != l {
+                            if select_chip(ui, app.lang == l, l.label()).clicked() && app.lang != l
+                            {
                                 app.lang = l;
                                 app.settings_dirty = true;
                             }
                         }
                     });
                     ui.add_space(10.0);
-                    if toggle(ui, &mut app.animations, tr(lang, "animations"), tr(lang, "animations_hint")).changed() {
+                    if toggle(
+                        ui,
+                        &mut app.animations,
+                        tr(lang, "animations"),
+                        tr(lang, "animations_hint"),
+                    )
+                    .changed()
+                    {
                         app.settings_dirty = true;
                     }
                     ui.add_space(4.0);
-                    if toggle(ui, &mut app.show_splash, tr(lang, "show_splash"), tr(lang, "show_splash_hint")).changed() {
+                    if toggle(
+                        ui,
+                        &mut app.show_splash,
+                        tr(lang, "show_splash"),
+                        tr(lang, "show_splash_hint"),
+                    )
+                    .changed()
+                    {
                         app.settings_dirty = true;
                     }
                 });
@@ -146,7 +184,14 @@ pub(crate) fn show(app: &mut ApiVerifierApp, ui: &mut Ui) {
                     ui.set_min_width(ui.available_width());
                     card_title(ui, "bell", tr(lang, "group_alerts"));
                     ui.add_space(8.0);
-                    if toggle(ui, &mut app.alert_sound, tr(lang, "alert_sound"), tr(lang, "alert_sound_hint")).changed() {
+                    if toggle(
+                        ui,
+                        &mut app.alert_sound,
+                        tr(lang, "alert_sound"),
+                        tr(lang, "alert_sound_hint"),
+                    )
+                    .changed()
+                    {
                         app.settings_dirty = true;
                     }
                 });

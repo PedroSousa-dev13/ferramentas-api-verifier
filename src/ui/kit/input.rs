@@ -60,10 +60,7 @@ fn field_shell(
 fn edit_rect(shell: &FieldShell, left_pad: f32, right_pad: f32) -> Rect {
     Rect::from_min_size(
         Pos2::new(shell.rect.left() + left_pad, shell.rect.top() + 5.0),
-        Vec2::new(
-            shell.rect.width() - left_pad - right_pad,
-            FIELD_H - 10.0,
-        ),
+        Vec2::new(shell.rect.width() - left_pad - right_pad, FIELD_H - 10.0),
     )
 }
 
@@ -126,9 +123,17 @@ pub(crate) fn password_field(
         Vec2::splat(30.0),
     );
     let eye_resp = ui
-        .interact(eye_rect, ui.scope_id().with(("eye", id_salt)), Sense::click())
+        .interact(
+            eye_rect,
+            ui.scope_id().with(("eye", id_salt)),
+            Sense::click(),
+        )
         .on_hover_cursor(CursorIcon::PointingHand)
-        .on_hover_text(if *shown { "Ocultar chave" } else { "Mostrar chave" });
+        .on_hover_text(if *shown {
+            "Ocultar chave"
+        } else {
+            "Mostrar chave"
+        });
     if eye_resp.clicked() {
         *shown = !*shown;
     }
@@ -221,7 +226,10 @@ pub(crate) fn toggle(ui: &mut Ui, checked: &mut bool, label: &str, hint: &str) -
     let knob = if *checked { t.ink_on(t.cyan) } else { t.muted };
     p.circle_filled(Pos2::new(cx, track.center().y), 8.5, knob);
     p.text(
-        Pos2::new(track.right() + 12.0, rect.center().y - if has_hint { 8.0 } else { 0.0 }),
+        Pos2::new(
+            track.right() + 12.0,
+            rect.center().y - if has_hint { 8.0 } else { 0.0 },
+        ),
         Align2::LEFT_CENTER,
         label,
         font,
@@ -253,7 +261,11 @@ pub(crate) fn combo<R>(
 ) -> egui::InnerResponse<Option<R>> {
     let t = theme::current_ui(ui);
     egui::ComboBox::from_id_salt(id_salt)
-        .selected_text(RichText::new(selected).font(font_body_semi(14.0)).color(t.text))
+        .selected_text(
+            RichText::new(selected)
+                .font(font_body_semi(14.0))
+                .color(t.text),
+        )
         .width(width)
         .show_ui(ui, add_contents)
 }
@@ -271,10 +283,20 @@ pub(crate) fn stepper(
     let t = theme::current_ui(ui);
     let mut changed = false;
     ui.horizontal(|ui| {
-        ui.label(RichText::new(label).font(font_body_semi(14.0)).color(t.text));
+        ui.label(
+            RichText::new(label)
+                .font(font_body_semi(14.0))
+                .color(t.text),
+        );
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             let can_inc = *value < max;
-            let r_plus = super::button::icon_button(ui, "plus", "+", super::button::Variant::Outline, can_inc);
+            let r_plus = super::button::icon_button(
+                ui,
+                "plus",
+                "+",
+                super::button::Variant::Outline,
+                can_inc,
+            );
             if r_plus.clicked() {
                 *value = (*value + step).min(max);
                 changed = true;
@@ -288,11 +310,21 @@ pub(crate) fn stepper(
                     } else {
                         format!("{value}{suffix}")
                     };
-                    ui.label(RichText::new(txt).font(font_mono_bold(14.0)).color(t.accent_text));
+                    ui.label(
+                        RichText::new(txt)
+                            .font(font_mono_bold(14.0))
+                            .color(t.accent_text),
+                    );
                 },
             );
             let can_dec = *value > min;
-            let r_minus = super::button::icon_button(ui, "minus", "-", super::button::Variant::Outline, can_dec);
+            let r_minus = super::button::icon_button(
+                ui,
+                "minus",
+                "-",
+                super::button::Variant::Outline,
+                can_dec,
+            );
             if r_minus.clicked() {
                 *value = value.saturating_sub(step).max(min);
                 changed = true;

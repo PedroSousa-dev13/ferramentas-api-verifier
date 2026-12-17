@@ -54,32 +54,36 @@ pub(crate) struct Theme {
 }
 
 fn rgb(hex: u32) -> Color32 {
-    Color32::from_rgb(((hex >> 16) & 0xff) as u8, ((hex >> 8) & 0xff) as u8, (hex & 0xff) as u8)
+    Color32::from_rgb(
+        ((hex >> 16) & 0xff) as u8,
+        ((hex >> 8) & 0xff) as u8,
+        (hex & 0xff) as u8,
+    )
 }
 
 pub(crate) const NIGHT: Theme = Theme {
     kind: ThemeKind::Night,
-    bg: Color32::from_rgb(3, 42, 57),          // #032a39
-    surface: Color32::from_rgb(6, 56, 75),     // #06384b
-    surface_hi: Color32::from_rgb(11, 74, 97), // #0b4a61
-    field: Color32::from_rgb(2, 29, 40),       // #021d28
-    line: Color32::from_rgb(26, 89, 112),      // #1a5970
+    bg: Color32::from_rgb(3, 42, 57),             // #032a39
+    surface: Color32::from_rgb(6, 56, 75),        // #06384b
+    surface_hi: Color32::from_rgb(11, 74, 97),    // #0b4a61
+    field: Color32::from_rgb(2, 29, 40),          // #021d28
+    line: Color32::from_rgb(26, 89, 112),         // #1a5970
     line_strong: Color32::from_rgb(44, 117, 145), // #2c7591
-    text: Color32::from_rgb(244, 251, 251),    // #f4fbfb
-    muted: Color32::from_rgb(166, 201, 210),   // #a6c9d2
-    faint: Color32::from_rgb(127, 169, 181),   // #7fa9b5
-    yellow: Color32::from_rgb(247, 239, 110),  // #f7ef6e
+    text: Color32::from_rgb(244, 251, 251),       // #f4fbfb
+    muted: Color32::from_rgb(166, 201, 210),      // #a6c9d2
+    faint: Color32::from_rgb(127, 169, 181),      // #7fa9b5
+    yellow: Color32::from_rgb(247, 239, 110),     // #f7ef6e
     yellow_deep: Color32::from_rgb(233, 220, 53),
     accent_text: Color32::from_rgb(247, 239, 110),
     cyan: Color32::from_rgb(34, 236, 234), // #22ecea
     cyan_deep: Color32::from_rgb(18, 196, 194),
-    pink: Color32::from_rgb(255, 45, 120), // #ff2d78
-    pink_ink: Color32::from_rgb(255, 107, 158), // #ff6b9e
-    violet: Color32::from_rgb(166, 108, 242), // #a66cf2
+    pink: Color32::from_rgb(255, 45, 120),        // #ff2d78
+    pink_ink: Color32::from_rgb(255, 107, 158),   // #ff6b9e
+    violet: Color32::from_rgb(166, 108, 242),     // #a66cf2
     violet_ink: Color32::from_rgb(195, 156, 255), // #c39cff
-    palm: Color32::from_rgb(79, 214, 92),  // #4fd65c
-    success: Color32::from_rgb(111, 240, 138), // #6ff08a
-    danger: Color32::from_rgb(255, 122, 143), // #ff7a8f
+    palm: Color32::from_rgb(79, 214, 92),         // #4fd65c
+    success: Color32::from_rgb(111, 240, 138),    // #6ff08a
+    danger: Color32::from_rgb(255, 122, 143),     // #ff7a8f
     danger_fill: Color32::from_rgb(255, 77, 106), // #ff4d6a
     on_ink: Color32::from_rgb(3, 42, 57),
     shadow_pink: Color32::from_rgb(255, 45, 120),
@@ -89,21 +93,21 @@ pub(crate) const NIGHT: Theme = Theme {
 
 pub(crate) const PAPEL: Theme = Theme {
     kind: ThemeKind::Papel,
-    bg: Color32::from_rgb(251, 246, 233),      // #fbf6e9
-    surface: Color32::from_rgb(255, 253, 246), // #fffdf6
+    bg: Color32::from_rgb(251, 246, 233),         // #fbf6e9
+    surface: Color32::from_rgb(255, 253, 246),    // #fffdf6
     surface_hi: Color32::from_rgb(243, 236, 216), // #f3ecd8
     field: Color32::from_rgb(255, 255, 255),
     line: Color32::from_rgb(217, 207, 174),        // #d9cfae
     line_strong: Color32::from_rgb(185, 171, 132), // #b9ab84
-    text: Color32::from_rgb(3, 42, 57),        // night como tinta
-    muted: Color32::from_rgb(76, 107, 118),    // #4c6b76
-    faint: Color32::from_rgb(111, 143, 153),   // #6f8f99
-    yellow: Color32::from_rgb(240, 217, 58),   // #f0d93a
+    text: Color32::from_rgb(3, 42, 57),            // night como tinta
+    muted: Color32::from_rgb(76, 107, 118),        // #4c6b76
+    faint: Color32::from_rgb(111, 143, 153),       // #6f8f99
+    yellow: Color32::from_rgb(240, 217, 58),       // #f0d93a
     yellow_deep: Color32::from_rgb(214, 189, 34),
     accent_text: Color32::from_rgb(138, 92, 0),
     cyan: Color32::from_rgb(11, 143, 141), // #0b8f8d
     cyan_deep: Color32::from_rgb(8, 112, 111),
-    pink: Color32::from_rgb(224, 22, 97),  // #e01661
+    pink: Color32::from_rgb(224, 22, 97), // #e01661
     pink_ink: Color32::from_rgb(190, 24, 84),
     violet: Color32::from_rgb(122, 72, 201), // #7a48c9
     violet_ink: Color32::from_rgb(103, 58, 180),
@@ -150,16 +154,26 @@ pub(crate) struct StatusStyle {
 
 pub(crate) fn status_style(t: &Theme, s: ProbeStatus) -> StatusStyle {
     match s {
-        ProbeStatus::Ok => StatusStyle { fill: t.success, text: t.ink_on(t.success), stroke: None },
-        ProbeStatus::RateLimited => {
-            StatusStyle { fill: t.yellow, text: t.ink_on(t.yellow), stroke: None }
-        }
-        ProbeStatus::Deprecated => {
-            StatusStyle { fill: t.pink_ink, text: t.ink_on(t.pink_ink), stroke: None }
-        }
-        ProbeStatus::NoPermission => {
-            StatusStyle { fill: t.violet_ink, text: t.ink_on(t.violet_ink), stroke: None }
-        }
+        ProbeStatus::Ok => StatusStyle {
+            fill: t.success,
+            text: t.ink_on(t.success),
+            stroke: None,
+        },
+        ProbeStatus::RateLimited => StatusStyle {
+            fill: t.yellow,
+            text: t.ink_on(t.yellow),
+            stroke: None,
+        },
+        ProbeStatus::Deprecated => StatusStyle {
+            fill: t.pink_ink,
+            text: t.ink_on(t.pink_ink),
+            stroke: None,
+        },
+        ProbeStatus::NoPermission => StatusStyle {
+            fill: t.violet_ink,
+            text: t.ink_on(t.violet_ink),
+            stroke: None,
+        },
         ProbeStatus::ProviderError => StatusStyle {
             fill: t.danger_fill,
             text: t.ink_on(t.danger_fill),
@@ -271,13 +285,18 @@ fn visuals(t: &Theme) -> Visuals {
 
 /// Tema ativo guardado no contexto (para widgets do kit).
 pub(crate) fn current(ctx: &Context) -> Theme {
-    let dark = ctx
-        .data(|d| d.get_temp::<bool>(egui::Id::unique("av_theme_dark")).unwrap_or(true));
+    let dark = ctx.data(|d| {
+        d.get_temp::<bool>(egui::Id::unique("av_theme_dark"))
+            .unwrap_or(true)
+    });
     theme(dark)
 }
 
 pub(crate) fn animations_enabled(ctx: &Context) -> bool {
-    ctx.data(|d| d.get_temp::<bool>(egui::Id::unique("av_animations")).unwrap_or(true))
+    ctx.data(|d| {
+        d.get_temp::<bool>(egui::Id::unique("av_animations"))
+            .unwrap_or(true)
+    })
 }
 
 /// Tema ativo a partir de um `Ui`.
@@ -347,7 +366,10 @@ mod tests {
     fn fonts_build_with_all_families() {
         let fd = build_fonts();
         for name in [F_DISPLAY, F_HAND, F_MONO, F_BODY, F_LOGO] {
-            assert!(fd.families.contains_key(&fam(name)), "missing family {name}");
+            assert!(
+                fd.families.contains_key(&fam(name)),
+                "missing family {name}"
+            );
         }
     }
 }

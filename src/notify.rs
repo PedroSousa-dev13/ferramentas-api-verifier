@@ -73,7 +73,11 @@ fn reg_set_hkcu_string(subkey: &str, name: &str, value: &str) -> Result<(), ()> 
             data.as_ptr() as *const u8,
             (data.len() * std::mem::size_of::<u16>()) as u32,
         );
-        if rc == 0 { Ok(()) } else { Err(()) }
+        if rc == 0 {
+            Ok(())
+        } else {
+            Err(())
+        }
     }
 }
 

@@ -24,12 +24,22 @@ fn work_area_logical() -> Option<(f32, f32, f32, f32)> {
     }
     extern "system" {
         fn SetProcessDPIAware() -> i32;
-        fn SystemParametersInfoW(action: u32, param: u32, pv: *mut core::ffi::c_void, winini: u32) -> i32;
+        fn SystemParametersInfoW(
+            action: u32,
+            param: u32,
+            pv: *mut core::ffi::c_void,
+            winini: u32,
+        ) -> i32;
         fn GetDpiForSystem() -> u32;
     }
     unsafe {
         SetProcessDPIAware();
-        let mut rc = Rect { left: 0, top: 0, right: 0, bottom: 0 };
+        let mut rc = Rect {
+            left: 0,
+            top: 0,
+            right: 0,
+            bottom: 0,
+        };
         let ok = SystemParametersInfoW(
             0x0030, // SPI_GETWORKAREA
             0,
@@ -73,6 +83,10 @@ pub(crate) fn window_metrics(splash: bool) -> WindowMetrics {
         pos = Some(egui::pos2(wx + (ww - sw) / 2.0, wy + (wh - sh) / 2.0));
     }
     let min = egui::vec2(1024.0_f32.min(w), 700.0_f32.min(h));
-    let size = if splash { egui::vec2(440.0, 260.0) } else { egui::vec2(w, h) };
+    let size = if splash {
+        egui::vec2(440.0, 260.0)
+    } else {
+        egui::vec2(w, h)
+    };
     WindowMetrics { size, min, pos }
 }

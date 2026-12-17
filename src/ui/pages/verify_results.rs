@@ -13,13 +13,26 @@ use eframe::egui::{self, Align, Frame, Label, Layout, Margin, RichText, Ui};
 pub(crate) fn stats_row(app: &ApiVerifierApp, ui: &mut Ui) {
     let t = theme::current_ui(ui);
     let total = app.probe_results.len();
-    let ok = app.probe_results.iter().filter(|r| r.status == ProbeStatus::Ok).count();
+    let ok = app
+        .probe_results
+        .iter()
+        .filter(|r| r.status == ProbeStatus::Ok)
+        .count();
     let fail = app
         .probe_results
         .iter()
-        .filter(|r| matches!(r.status, ProbeStatus::Deprecated | ProbeStatus::ProviderError | ProbeStatus::NoPermission))
+        .filter(|r| {
+            matches!(
+                r.status,
+                ProbeStatus::Deprecated | ProbeStatus::ProviderError | ProbeStatus::NoPermission
+            )
+        })
         .count();
-    let rl = app.probe_results.iter().filter(|r| r.status == ProbeStatus::RateLimited).count();
+    let rl = app
+        .probe_results
+        .iter()
+        .filter(|r| r.status == ProbeStatus::RateLimited)
+        .count();
     let done: Vec<_> = app
         .probe_results
         .iter()
@@ -31,24 +44,61 @@ pub(crate) fn stats_row(app: &ApiVerifierApp, ui: &mut Ui) {
         done.iter().map(|r| r.latency_ms).sum::<u128>() / done.len() as u128
     };
     ui.columns(5, |cols| {
-        stat_card(&mut cols[0], tr(app.lang, "stat_total"), &total.to_string(), t.text);
-        stat_card(&mut cols[1], tr(app.lang, "stat_ok"), &ok.to_string(), t.success);
-        stat_card(&mut cols[2], tr(app.lang, "stat_fail"), &fail.to_string(), t.pink_ink);
-        stat_card(&mut cols[3], tr(app.lang, "stat_ratelimit"), &rl.to_string(), t.accent_text);
-        stat_card(&mut cols[4], tr(app.lang, "stat_latency"), &format!("{avg} ms"), t.cyan);
+        stat_card(
+            &mut cols[0],
+            tr(app.lang, "stat_total"),
+            &total.to_string(),
+            t.text,
+        );
+        stat_card(
+            &mut cols[1],
+            tr(app.lang, "stat_ok"),
+            &ok.to_string(),
+            t.success,
+        );
+        stat_card(
+            &mut cols[2],
+            tr(app.lang, "stat_fail"),
+            &fail.to_string(),
+            t.pink_ink,
+        );
+        stat_card(
+            &mut cols[3],
+            tr(app.lang, "stat_ratelimit"),
+            &rl.to_string(),
+            t.accent_text,
+        );
+        stat_card(
+            &mut cols[4],
+            tr(app.lang, "stat_latency"),
+            &format!("{avg} ms"),
+            t.cyan,
+        );
     });
 }
 
 pub(crate) fn progress_section(app: &ApiVerifierApp, ui: &mut Ui) {
     let t = theme::current_ui(ui);
     let total = app.probe_results.len();
-    let done = app.probe_results.iter().filter(|r| r.status != ProbeStatus::Pending).count();
+    let done = app
+        .probe_results
+        .iter()
+        .filter(|r| r.status != ProbeStatus::Pending)
+        .count();
     let label = fmt2(app.lang, "progress_label", done, total);
     progress_bar(ui, done as f32, total as f32, &label);
-    let rl = app.probe_results.iter().filter(|r| r.status == ProbeStatus::RateLimited).count();
+    let rl = app
+        .probe_results
+        .iter()
+        .filter(|r| r.status == ProbeStatus::RateLimited)
+        .count();
     if rl > 0 {
         ui.add_space(4.0);
-        crate::ui::kit::annotation(ui, &format!("⚠ {}", fmt1(app.lang, "rate_limit_note", rl)), t.pink_ink);
+        crate::ui::kit::annotation(
+            ui,
+            &format!("⚠ {}", fmt1(app.lang, "rate_limit_note", rl)),
+            t.pink_ink,
+        );
     }
 }
 
@@ -59,22 +109,58 @@ pub(crate) fn results_section(app: &mut ApiVerifierApp, ui: &mut Ui) {
         ui.horizontal(|ui| {
             card_title(ui, "list-filter", tr(lang, "heading_results"));
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                if sticker_button(ui, Variant::Outline, ButtonSize::Sm, tr(lang, "export_json"), Some("file-json"), false, true).clicked() {
+                if sticker_button(
+                    ui,
+                    Variant::Outline,
+                    ButtonSize::Sm,
+                    tr(lang, "export_json"),
+                    Some("file-json"),
+                    false,
+                    true,
+                )
+                .clicked()
+                {
                     export_json(app);
                 }
-                if sticker_button(ui, Variant::Outline, ButtonSize::Sm, tr(lang, "export_csv"), Some("download"), false, true).clicked() {
+                if sticker_button(
+                    ui,
+                    Variant::Outline,
+                    ButtonSize::Sm,
+                    tr(lang, "export_csv"),
+                    Some("download"),
+                    false,
+                    true,
+                )
+                .clicked()
+                {
                     export_csv(app);
                 }
             });
         });
         ui.add_space(10.0);
-        text_field(ui, "result_filter", "", &mut app.filter_text, tr(lang, "filter_hint"), None, Some("search"), true);
+        text_field(
+            ui,
+            "result_filter",
+            "",
+            &mut app.filter_text,
+            tr(lang, "filter_hint"),
+            None,
+            Some("search"),
+            true,
+        );
         ui.add_space(8.0);
 
         // chips de estado com contagem
         ui.horizontal_wrapped(|ui| {
             let total = app.probe_results.len();
-            if chip(ui, app.status_filter.is_none(), tr(lang, "filter_all"), Some(total)).clicked() {
+            if chip(
+                ui,
+                app.status_filter.is_none(),
+                tr(lang, "filter_all"),
+                Some(total),
+            )
+            .clicked()
+            {
                 app.status_filter = None;
             }
             for s in [
@@ -86,8 +172,19 @@ pub(crate) fn results_section(app: &mut ApiVerifierApp, ui: &mut Ui) {
                 ProbeStatus::Inconclusive,
             ] {
                 let c = app.probe_results.iter().filter(|r| r.status == s).count();
-                if chip(ui, app.status_filter == Some(s), status_label(lang, s), Some(c)).clicked() {
-                    app.status_filter = if app.status_filter == Some(s) { None } else { Some(s) };
+                if chip(
+                    ui,
+                    app.status_filter == Some(s),
+                    status_label(lang, s),
+                    Some(c),
+                )
+                .clicked()
+                {
+                    app.status_filter = if app.status_filter == Some(s) {
+                        None
+                    } else {
+                        Some(s)
+                    };
                 }
             }
         });
@@ -113,7 +210,11 @@ pub(crate) fn results_section(app: &mut ApiVerifierApp, ui: &mut Ui) {
             ui.label(RichText::new("—").font(font_mono(13.0)).color(t.faint));
         }
         for (idx, r) in rows.iter().enumerate() {
-            let bg = if idx % 2 == 0 { t.surface_hi } else { t.surface };
+            let bg = if idx % 2 == 0 {
+                t.surface_hi
+            } else {
+                t.surface
+            };
             Frame::new()
                 .fill(bg)
                 .corner_radius(10)

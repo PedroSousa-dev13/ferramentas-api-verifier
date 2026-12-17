@@ -20,12 +20,9 @@ pub(crate) fn spawn() -> std::sync::mpsc::Receiver<TrayEvent> {
         // icon do tray: carregado de image.png (fonte) — o .ico é para o .exe
         let icon_png = eframe::icon_data::from_png_bytes(include_bytes!("../image.png"))
             .expect("falha ao carregar image.png");
-        let tray_icon = tray_icon::Icon::from_rgba(
-            icon_png.rgba.clone(),
-            icon_png.width,
-            icon_png.height,
-        )
-        .expect("falha ao criar o icon do tray");
+        let tray_icon =
+            tray_icon::Icon::from_rgba(icon_png.rgba.clone(), icon_png.width, icon_png.height)
+                .expect("falha ao criar o icon do tray");
         let _tray = TrayIconBuilder::new()
             .with_icon(tray_icon)
             .with_menu(Box::new(menu))

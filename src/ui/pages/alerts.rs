@@ -26,7 +26,12 @@ pub(crate) fn show(app: &mut ApiVerifierApp, ui: &mut Ui) {
     section_heading(ui, tr(lang, "kicker_alerts"), tr(lang, "nav_alerts"), None);
     ui.add_space(12.0);
     if app.alerts.is_empty() {
-        empty_state(ui, tr(lang, "alerts_empty_title"), tr(lang, "alerts_empty_body"), Doodle::Wave);
+        empty_state(
+            ui,
+            tr(lang, "alerts_empty_title"),
+            tr(lang, "alerts_empty_body"),
+            Doodle::Wave,
+        );
         return;
     }
     let alerts: Vec<AlertRecord> = app.alerts.clone();

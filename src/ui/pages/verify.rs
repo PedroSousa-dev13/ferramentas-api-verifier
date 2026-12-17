@@ -6,8 +6,8 @@ use crate::core::provider::{ProbeType, ProviderKind};
 use crate::store::db::recently_checked;
 use crate::ui::kit::card::{card_title, field_label};
 use crate::ui::kit::{
-    badge, card, checkbox, empty_state, password_field, section_heading, sticker_button, text_field,
-    ButtonSize, CardTone, Doodle, Tone, Variant,
+    badge, card, checkbox, empty_state, password_field, section_heading, sticker_button,
+    text_field, ButtonSize, CardTone, Doodle, Tone, Variant,
 };
 use crate::ui::theme;
 use eframe::egui::{self, Align, Layout, ScrollArea, Ui};
@@ -18,7 +18,12 @@ pub(crate) fn show(app: &mut ApiVerifierApp, ui: &mut Ui) {
         .id_salt("verify_scroll")
         .auto_shrink([false, false])
         .show(ui, |ui| {
-            section_heading(ui, tr(app.lang, "kicker_verify"), tr(app.lang, "nav_verify"), None);
+            section_heading(
+                ui,
+                tr(app.lang, "kicker_verify"),
+                tr(app.lang, "nav_verify"),
+                None,
+            );
             ui.add_space(10.0);
             config_card(app, ui);
             ui.add_space(22.0);
@@ -33,7 +38,12 @@ pub(crate) fn show(app: &mut ApiVerifierApp, ui: &mut Ui) {
                 ui.add_space(18.0);
                 super::verify_results::results_section(app, ui);
             } else if !app.probing {
-                empty_state(ui, tr(app.lang, "empty_title"), tr(app.lang, "empty_body"), Doodle::ArrowUp);
+                empty_state(
+                    ui,
+                    tr(app.lang, "empty_title"),
+                    tr(app.lang, "empty_body"),
+                    Doodle::ArrowUp,
+                );
             }
             let _ = t;
             ui.add_space(24.0);
@@ -51,7 +61,13 @@ fn config_card(app: &mut ApiVerifierApp, ui: &mut Ui) {
         let mut new_kind: Option<ProviderKind> = None;
         ui.horizontal_wrapped(|ui| {
             for k in ProviderKind::all() {
-                if crate::ui::kit::select_chip(ui, app.selected_kind == Some(k), provider_label(lang, k)).clicked() {
+                if crate::ui::kit::select_chip(
+                    ui,
+                    app.selected_kind == Some(k),
+                    provider_label(lang, k),
+                )
+                .clicked()
+                {
                     new_kind = Some(k);
                 }
             }
@@ -77,7 +93,16 @@ fn config_card(app: &mut ApiVerifierApp, ui: &mut Ui) {
                 let hint = tr(lang, "api_key_hint");
                 let show_tip = tr(lang, "show_key");
                 let hide_tip = tr(lang, "hide_key");
-                password_field_lang(&mut cols[1], "api_key", tr(lang, "api_key"), &mut app.api_key, hint, &mut app.show_key, show_tip, hide_tip);
+                password_field_lang(
+                    &mut cols[1],
+                    "api_key",
+                    tr(lang, "api_key"),
+                    &mut app.api_key,
+                    hint,
+                    &mut app.show_key,
+                    show_tip,
+                    hide_tip,
+                );
             });
             let _ = w;
 
@@ -85,10 +110,22 @@ fn config_card(app: &mut ApiVerifierApp, ui: &mut Ui) {
             field_label(ui, tr(lang, "probe_type"));
             ui.add_space(4.0);
             ui.horizontal(|ui| {
-                if crate::ui::kit::select_chip(ui, app.probe_type == ProbeType::Chat, tr(lang, "probe_chat")).clicked() {
+                if crate::ui::kit::select_chip(
+                    ui,
+                    app.probe_type == ProbeType::Chat,
+                    tr(lang, "probe_chat"),
+                )
+                .clicked()
+                {
                     app.probe_type = ProbeType::Chat;
                 }
-                if crate::ui::kit::select_chip(ui, app.probe_type == ProbeType::Embeddings, tr(lang, "probe_embeddings")).clicked() {
+                if crate::ui::kit::select_chip(
+                    ui,
+                    app.probe_type == ProbeType::Embeddings,
+                    tr(lang, "probe_embeddings"),
+                )
+                .clicked()
+                {
                     app.probe_type = ProbeType::Embeddings;
                 }
             });
@@ -100,15 +137,39 @@ fn config_card(app: &mut ApiVerifierApp, ui: &mut Ui) {
                     app.save_key = save;
                     app.persist_key_if_enabled();
                 }
-                if sticker_button(ui, Variant::Ghost, ButtonSize::Sm, tr(lang, "forget_key"), Some("trash-2"), false, true).clicked() {
+                if sticker_button(
+                    ui,
+                    Variant::Ghost,
+                    ButtonSize::Sm,
+                    tr(lang, "forget_key"),
+                    Some("trash-2"),
+                    false,
+                    true,
+                )
+                .clicked()
+                {
                     app.forget_key();
                 }
             });
 
             ui.add_space(12.0);
             let can_load = !app.loading_models && !app.probing && !app.api_key.trim().is_empty();
-            let label = if app.loading_models { tr(lang, "loading_models") } else { tr(lang, "load_models") };
-            if sticker_button(ui, Variant::Primary, ButtonSize::Md, label, Some("download"), app.loading_models, can_load).clicked() {
+            let label = if app.loading_models {
+                tr(lang, "loading_models")
+            } else {
+                tr(lang, "load_models")
+            };
+            if sticker_button(
+                ui,
+                Variant::Primary,
+                ButtonSize::Md,
+                label,
+                Some("download"),
+                app.loading_models,
+                can_load,
+            )
+            .clicked()
+            {
                 app.fetch_models();
             }
         }
@@ -139,7 +200,11 @@ fn models_card(app: &mut ApiVerifierApp, ui: &mut Ui) {
     card(ui, CardTone::Cyan, |ui| {
         ui.horizontal(|ui| {
             card_title(ui, "flask-conical", tr(lang, "heading_models"));
-            badge(ui, Tone::Cyan, &format!("{}/{}", app.selected_models.len(), app.models.len()));
+            badge(
+                ui,
+                Tone::Cyan,
+                &format!("{}/{}", app.selected_models.len(), app.models.len()),
+            );
         });
         ui.add_space(8.0);
         ui.horizontal(|ui| {
@@ -149,7 +214,8 @@ fn models_card(app: &mut ApiVerifierApp, ui: &mut Ui) {
                 if all {
                     app.selected_models = app.models.iter().cloned().collect();
                     if app.cache_enabled {
-                        app.selected_models.retain(|m| !recently_checked(provider_label, m, app.cache_hours));
+                        app.selected_models
+                            .retain(|m| !recently_checked(provider_label, m, app.cache_hours));
                     }
                 } else {
                     app.selected_models.clear();
@@ -161,7 +227,16 @@ fn models_card(app: &mut ApiVerifierApp, ui: &mut Ui) {
                 egui::vec2(filter_w, 40.0),
                 Layout::right_to_left(Align::Center),
                 |ui| {
-                    text_field(ui, "model_filter", "", &mut app.model_filter, tr(lang, "model_filter_hint"), None, Some("search"), true);
+                    text_field(
+                        ui,
+                        "model_filter",
+                        "",
+                        &mut app.model_filter,
+                        tr(lang, "model_filter_hint"),
+                        None,
+                        Some("search"),
+                        true,
+                    );
                 },
             );
         });
@@ -208,13 +283,37 @@ fn models_card(app: &mut ApiVerifierApp, ui: &mut Ui) {
 
         ui.add_space(10.0);
         ui.horizontal(|ui| {
-            let can_validate = !app.probing && !app.loading_models && !app.selected_models.is_empty();
-            let label = if app.probing { tr(lang, "validating") } else { tr(lang, "validate") };
-            if sticker_button(ui, Variant::Primary, ButtonSize::Md, label, Some("play"), app.probing, can_validate).clicked() {
+            let can_validate =
+                !app.probing && !app.loading_models && !app.selected_models.is_empty();
+            let label = if app.probing {
+                tr(lang, "validating")
+            } else {
+                tr(lang, "validate")
+            };
+            if sticker_button(
+                ui,
+                Variant::Primary,
+                ButtonSize::Md,
+                label,
+                Some("play"),
+                app.probing,
+                can_validate,
+            )
+            .clicked()
+            {
                 app.run_probes();
             }
             if app.probing
-                && sticker_button(ui, Variant::Danger, ButtonSize::Md, tr(lang, "stop"), Some("x"), false, true).clicked()
+                && sticker_button(
+                    ui,
+                    Variant::Danger,
+                    ButtonSize::Md,
+                    tr(lang, "stop"),
+                    Some("x"),
+                    false,
+                    true,
+                )
+                .clicked()
             {
                 app.cancel_probe();
             }

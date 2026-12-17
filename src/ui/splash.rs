@@ -4,7 +4,7 @@ use crate::app::ApiVerifierApp;
 use crate::core::brand::APP_NAME;
 use crate::core::i18n::tr;
 use crate::ui::kit::button::spinner;
-use crate::ui::kit::feedback::{star, squiggle};
+use crate::ui::kit::feedback::{squiggle, star};
 use crate::ui::theme::{self, font_hand, font_logo, font_mono};
 use eframe::egui::{self, Align2, Pos2, Rect, Sense, Ui, Vec2};
 
@@ -79,10 +79,31 @@ pub(crate) fn show(app: &ApiVerifierApp, ui: &mut Ui) {
     spinner(ui, Pos2::new(c.x, c.y + 92.0), 10.0, t.accent_text, 3.0);
 
     // doodles decorativos
-    star(&painter, Pos2::new(full.left() + 52.0, full.top() + 48.0), 9.0, t.pink_ink);
-    star(&painter, Pos2::new(full.right() - 58.0, full.top() + 70.0), 7.0, t.cyan);
-    star(&painter, Pos2::new(full.right() - 90.0, full.bottom() - 46.0), 6.0, t.yellow);
-    squiggle(&painter, Pos2::new(full.left() + 40.0, full.bottom() - 40.0), 90.0, t.line_strong, 2.5);
+    star(
+        &painter,
+        Pos2::new(full.left() + 52.0, full.top() + 48.0),
+        9.0,
+        t.pink_ink,
+    );
+    star(
+        &painter,
+        Pos2::new(full.right() - 58.0, full.top() + 70.0),
+        7.0,
+        t.cyan,
+    );
+    star(
+        &painter,
+        Pos2::new(full.right() - 90.0, full.bottom() - 46.0),
+        6.0,
+        t.yellow,
+    );
+    squiggle(
+        &painter,
+        Pos2::new(full.left() + 40.0, full.bottom() - 40.0),
+        90.0,
+        t.line_strong,
+        2.5,
+    );
 
     let _ = ui.allocate_exact_size(Vec2::ZERO, Sense::hover());
     ui.ctx().request_repaint();

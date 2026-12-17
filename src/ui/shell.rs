@@ -9,8 +9,8 @@ use crate::ui::kit::{feedback, icon_button, select_chip, Variant};
 use crate::ui::pages;
 use crate::ui::theme::{self, font_logo, font_mono, font_mono_bold, font_mono_italic};
 use eframe::egui::{
-    self, Align, Align2, Color32, CursorIcon, Frame, Id, Layout, Margin, Order,
-    Pos2, Rect, RichText, Sense, Stroke, StrokeKind, Ui, Vec2,
+    self, Align, Align2, Color32, CursorIcon, Frame, Id, Layout, Margin, Order, Pos2, Rect,
+    RichText, Sense, Stroke, StrokeKind, Ui, Vec2,
 };
 
 const RAIL_W: f32 = 216.0;
@@ -127,9 +127,16 @@ fn status_pill(app: &ApiVerifierApp, ui: &mut Ui, width: f32) {
     let max_w = rect.width() - 38.0;
     let font = font_mono(12.0);
     let mut text = app.status.clone();
-    if p.layout_no_wrap(text.clone(), font.clone(), t.muted).size().x > max_w {
+    if p.layout_no_wrap(text.clone(), font.clone(), t.muted)
+        .size()
+        .x
+        > max_w
+    {
         while text.chars().count() > 4
-            && p.layout_no_wrap(format!("{text}…"), font.clone(), t.muted).size().x > max_w
+            && p.layout_no_wrap(format!("{text}…"), font.clone(), t.muted)
+                .size()
+                .x
+                > max_w
         {
             text.pop();
         }
@@ -154,11 +161,36 @@ struct NavItem {
 fn rail(app: &mut ApiVerifierApp, ui: &mut Ui) {
     let t = theme::current_ui(ui);
     let items = [
-        NavItem { page: Page::Verify, icon: "zap", label_key: "nav_verify", key: "1" },
-        NavItem { page: Page::History, icon: "history", label_key: "nav_history", key: "2" },
-        NavItem { page: Page::Compare, icon: "git-compare", label_key: "nav_compare", key: "3" },
-        NavItem { page: Page::Alerts, icon: "bell", label_key: "nav_alerts", key: "4" },
-        NavItem { page: Page::Settings, icon: "settings", label_key: "nav_settings", key: "5" },
+        NavItem {
+            page: Page::Verify,
+            icon: "zap",
+            label_key: "nav_verify",
+            key: "1",
+        },
+        NavItem {
+            page: Page::History,
+            icon: "history",
+            label_key: "nav_history",
+            key: "2",
+        },
+        NavItem {
+            page: Page::Compare,
+            icon: "git-compare",
+            label_key: "nav_compare",
+            key: "3",
+        },
+        NavItem {
+            page: Page::Alerts,
+            icon: "bell",
+            label_key: "nav_alerts",
+            key: "4",
+        },
+        NavItem {
+            page: Page::Settings,
+            icon: "settings",
+            label_key: "nav_settings",
+            key: "5",
+        },
     ];
     ui.label(
         RichText::new(tr(app.lang, "title").to_uppercase() + " /")
@@ -167,7 +199,13 @@ fn rail(app: &mut ApiVerifierApp, ui: &mut Ui) {
     );
     ui.add_space(8.0);
     for item in items {
-        let resp = rail_item(ui, app.page == item.page, item.icon, tr(app.lang, item.label_key), item.key);
+        let resp = rail_item(
+            ui,
+            app.page == item.page,
+            item.icon,
+            tr(app.lang, item.label_key),
+            item.key,
+        );
         if resp.clicked() && app.page != item.page {
             app.page = item.page;
             match item.page {
@@ -198,16 +236,26 @@ fn rail(app: &mut ApiVerifierApp, ui: &mut Ui) {
     let remaining = (ui.available_height() - 72.0).max(0.0);
     ui.add_space(remaining);
     let (rect, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 62.0), Sense::hover());
-    feedback::squiggle(ui.painter(), Pos2::new(rect.left(), rect.top() + 8.0), 70.0, t.line_strong, 2.0);
+    feedback::squiggle(
+        ui.painter(),
+        Pos2::new(rect.left(), rect.top() + 8.0),
+        70.0,
+        t.line_strong,
+        2.0,
+    );
     ui.label(
         RichText::new(format!("v{}", env!("CARGO_PKG_VERSION")))
             .font(font_mono_bold(12.0))
             .color(t.accent_text),
     );
     ui.label(
-        RichText::new(if app.lang == Lang::Pt { "atalhos: ctrl + 1…5" } else { "shortcuts: ctrl + 1…5" })
-            .font(font_mono(10.5))
-            .color(t.faint),
+        RichText::new(if app.lang == Lang::Pt {
+            "atalhos: ctrl + 1…5"
+        } else {
+            "shortcuts: ctrl + 1…5"
+        })
+        .font(font_mono(10.5))
+        .color(t.faint),
     );
 }
 
@@ -242,7 +290,10 @@ fn rail_item(ui: &mut Ui, active: bool, icon: &str, label: &str, key: &str) -> e
             2.5,
         );
     }
-    let ic = Rect::from_center_size(Pos2::new(rect.left() + 26.0, rect.center().y), Vec2::splat(19.0));
+    let ic = Rect::from_center_size(
+        Pos2::new(rect.left() + 26.0, rect.center().y),
+        Vec2::splat(19.0),
+    );
     icons::paint_icon(ui, icon, ic, fg);
     p.text(
         Pos2::new(rect.left() + 46.0, rect.center().y),
@@ -256,7 +307,11 @@ fn rail_item(ui: &mut Ui, active: bool, icon: &str, label: &str, key: &str) -> e
         Align2::RIGHT_CENTER,
         key,
         font_mono(10.5),
-        if active { t.ink_on(t.yellow).gamma_multiply(0.6) } else { t.faint },
+        if active {
+            t.ink_on(t.yellow).gamma_multiply(0.6)
+        } else {
+            t.faint
+        },
     );
     resp.on_hover_cursor(CursorIcon::PointingHand)
 }
@@ -281,7 +336,11 @@ fn toasts(app: &mut ApiVerifierApp, ctx: &egui::Context) {
         .show(ctx, |ui| {
             ui.with_layout(Layout::bottom_up(Align::RIGHT), |ui| {
                 for (text, age) in list {
-                    let appear = if anim { (age / 0.25).clamp(0.0, 1.0) } else { 1.0 };
+                    let appear = if anim {
+                        (age / 0.25).clamp(0.0, 1.0)
+                    } else {
+                        1.0
+                    };
                     let ease = 1.0 - (1.0 - appear).powi(3);
                     let fade = ((4.0 - age) / 0.35).clamp(0.0, 1.0);
                     ui.set_opacity(ease * fade);

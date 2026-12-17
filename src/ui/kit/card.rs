@@ -49,14 +49,23 @@ pub(crate) fn card<R>(
 }
 
 /// Título de página/secção: kicker manuscrito ciano + título display amarelo + corpo opcional.
-pub(crate) fn section_heading(ui: &mut Ui, kicker: &str, title: &str, body: Option<&str>) -> Response {
+pub(crate) fn section_heading(
+    ui: &mut Ui,
+    kicker: &str,
+    title: &str,
+    body: Option<&str>,
+) -> Response {
     let t = theme::current_ui(ui);
     ui.vertical(|ui| {
         ui.spacing_mut().item_spacing.y = 2.0;
         if !kicker.is_empty() {
             ui.label(RichText::new(kicker).font(font_hand(16.0)).color(t.cyan));
         }
-        let title_resp = ui.label(RichText::new(title).font(font_display(34.0)).color(t.accent_text));
+        let title_resp = ui.label(
+            RichText::new(title)
+                .font(font_display(34.0))
+                .color(t.accent_text),
+        );
         if let Some(b) = body {
             ui.add_space(2.0);
             ui.label(RichText::new(b).font(font_body(13.5)).color(t.muted));
@@ -73,7 +82,11 @@ pub(crate) fn card_title(ui: &mut Ui, icon: &str, title: &str) {
         ui.spacing_mut().item_spacing.x = 8.0;
         let (r, _) = ui.allocate_exact_size(Vec2::splat(20.0), egui::Sense::hover());
         crate::ui::icons::paint_icon(ui, icon, r, t.yellow);
-        ui.label(RichText::new(title).font(font_display(20.0)).color(t.accent_text));
+        ui.label(
+            RichText::new(title)
+                .font(font_display(20.0))
+                .color(t.accent_text),
+        );
     });
 }
 
@@ -125,7 +138,16 @@ pub(crate) fn outlined_text(
     fill: Color32,
     outline: Color32,
 ) {
-    for (dx, dy) in [(-2.0, 0.0), (2.0, 0.0), (0.0, -2.0), (0.0, 2.0), (-1.5, -1.5), (1.5, -1.5), (-1.5, 1.5), (1.5, 1.5)] {
+    for (dx, dy) in [
+        (-2.0, 0.0),
+        (2.0, 0.0),
+        (0.0, -2.0),
+        (0.0, 2.0),
+        (-1.5, -1.5),
+        (1.5, -1.5),
+        (-1.5, 1.5),
+        (1.5, 1.5),
+    ] {
         painter.text(pos + Vec2::new(dx, dy), anchor, text, font.clone(), outline);
     }
     painter.text(pos, anchor, text, font, fill);
