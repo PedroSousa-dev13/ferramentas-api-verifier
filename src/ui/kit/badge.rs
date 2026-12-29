@@ -94,7 +94,7 @@ pub(crate) fn chip(ui: &mut Ui, selected: bool, text: &str, count: Option<usize>
     let hover = resp.hovered();
     let p = ui.painter();
     let (fill, stroke, fg) = if selected {
-        (t.yellow, t.on_ink, fg_sel)
+        (t.yellow, t.sticker_stroke(t.yellow), fg_sel)
     } else if hover {
         (t.surface_hi, t.line_strong, t.text)
     } else {
@@ -119,7 +119,7 @@ pub(crate) fn select_chip(ui: &mut Ui, selected: bool, text: &str) -> Response {
     let hover = resp.hovered();
     let p = ui.painter();
     let (fill, stroke, fg) = if selected {
-        (t.yellow, t.on_ink, t.ink_on(t.yellow))
+        (t.yellow, t.sticker_stroke(t.yellow), t.ink_on(t.yellow))
     } else if hover {
         (t.surface_hi, t.line_strong, t.text)
     } else {

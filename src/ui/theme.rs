@@ -50,7 +50,11 @@ pub(crate) struct Theme {
     /// Sombra dura principal (rosa no Night; tinta no Papel).
     pub shadow_pink: Color32,
     pub shadow_cyan: Color32,
+    /// Contorno escuro do wordmark/logo (tinta).
     pub shadow_ink: Color32,
+    /// Sombra dura de superfícies neutras (cartões, botões Outline/Danger, popups).
+    /// No Night é escura; no Papel é um tom de papel, para não parecer uma borda preta.
+    pub shadow_neutral: Color32,
 }
 
 fn rgb(hex: u32) -> Color32 {
@@ -89,6 +93,7 @@ pub(crate) const NIGHT: Theme = Theme {
     shadow_pink: Color32::from_rgb(255, 45, 120),
     shadow_cyan: Color32::from_rgb(34, 236, 234),
     shadow_ink: Color32::from_rgb(2, 29, 40),
+    shadow_neutral: Color32::from_rgb(2, 29, 40),
 };
 
 pub(crate) const PAPEL: Theme = Theme {
@@ -119,6 +124,7 @@ pub(crate) const PAPEL: Theme = Theme {
     shadow_pink: Color32::from_rgb(224, 22, 97),
     shadow_cyan: Color32::from_rgb(15, 185, 183),
     shadow_ink: Color32::from_rgb(3, 42, 57),
+    shadow_neutral: Color32::from_rgb(210, 197, 160), // #d2c5a0 — papel mais escuro, sem preto
 };
 
 pub(crate) fn theme(dark_mode: bool) -> Theme {
@@ -143,6 +149,23 @@ impl Theme {
     pub(crate) fn dim(&self, color: Color32, opacity: f32) -> Color32 {
         color.gamma_multiply(opacity)
     }
+
+    /// Contorno de botões/chips preenchidos ("sticker").
+    /// No Night usa a tinta escura (funde-se com o fundo); no Papel usa um tom
+    /// mais escuro do próprio preenchimento, para não parecer uma borda preta.
+    pub(crate) fn sticker_stroke(&self, fill: Color32) -> Color32 {
+        match self.kind {
+            ThemeKind::Night => self.on_ink,
+            ThemeKind::Papel => darken(fill, 0.72),
+        }
+    }
+}
+
+/// Escurece um RGB opaco mantendo o alpha (ao contrário de `gamma_multiply`,
+/// que também reduz a opacidade).
+fn darken(c: Color32, factor: f32) -> Color32 {
+    let ch = |v: u8| (v as f32 * factor).round().clamp(0.0, 255.0) as u8;
+    Color32::from_rgb(ch(c.r()), ch(c.g()), ch(c.b()))
 }
 
 /// Estilo visual de um badge de estado (preenchido ou contorno).
@@ -214,13 +237,13 @@ fn visuals(t: &Theme) -> Visuals {
         offset: [6, 6],
         blur: 0,
         spread: 0,
-        color: t.shadow_ink,
+        color: t.shadow_neutral,
     };
     v.popup_shadow = egui::epaint::Shadow {
         offset: [4, 4],
         blur: 0,
         spread: 0,
-        color: t.shadow_ink,
+        color: t.shadow_neutral,
     };
     v.hyperlink_color = t.cyan;
     v.faint_bg_color = t.surface_hi;
@@ -316,6 +339,29 @@ pub(crate) fn ensure_installed(ctx: &Context) {
     ctx.data_mut(|d| d.insert_temp(id, true));
 }
 
+/// Sincroniza a barra de título nativa com o tema ativo (Night = escura,
+/// Papel = clara). Sem isto a barra do Windows fica sempre preta no arranque.
+/// Só reenvia o comando quando o tema muda.
+fn sync_titlebar(ctx: &Context, dark_mode: bool) {
+    let id = egui::Id::unique("av_titlebar_dark");
+    let current = ctx.data(|d| d.get_temp::<bool>(id));
+    if current == Some(dark_mode) {
+        return;
+    }
+    ctx.send_viewport_cmd(egui::ViewportCommand::SetTheme(if dark_mode {
+        egui::SystemTheme::Dark
+    } else {
+        egui::SystemTheme::Light
+    }));
+    ctx.data_mut(|d| d.insert_temp(id, dark_mode));
+}
+
+/// Força o reenvio do tema à barra de título nativa (ex.: depois de voltar a
+/// mostrar as decorações da janela no fim do splash).
+pub(crate) fn resync_titlebar(ctx: &Context) {
+    ctx.data_mut(|d| d.remove::<bool>(egui::Id::unique("av_titlebar_dark")));
+}
+
 /// Aplica o tema e estilos. Barato o suficiente para chamar a cada frame.
 pub(crate) fn apply(ctx: &Context, dark_mode: bool, animations: bool) {
     ensure_installed(ctx);
@@ -330,6 +376,7 @@ pub(crate) fn apply(ctx: &Context, dark_mode: bool, animations: bool) {
         ThemePreference::Light
     };
     ctx.set_theme(theme_pref);
+    sync_titlebar(ctx, dark_mode);
     let egui_theme = if dark_mode {
         egui::Theme::Dark
     } else {
@@ -360,6 +407,27 @@ mod tests {
         assert_eq!(NIGHT.ink_on(NIGHT.yellow), NIGHT.on_ink);
         assert_eq!(NIGHT.ink_on(NIGHT.danger_fill), rgb(0xf4fbfb));
         assert_eq!(PAPEL.ink_on(PAPEL.success), rgb(0xf4fbfb));
+    }
+
+    #[test]
+    fn sticker_stroke_keeps_papel_free_of_black_borders() {
+        assert_eq!(NIGHT.sticker_stroke(NIGHT.yellow), NIGHT.on_ink);
+        let s = PAPEL.sticker_stroke(PAPEL.yellow);
+        assert_ne!(s, PAPEL.on_ink);
+        assert_eq!(s.a(), 255);
+        assert!(s.r() < PAPEL.yellow.r() && s.r() > s.b());
+    }
+
+    #[test]
+    fn papel_neutral_shadow_is_warm_not_black() {
+        let lum =
+            |c: Color32| 0.2126 * c.r() as f32 + 0.7152 * c.g() as f32 + 0.0722 * c.b() as f32;
+        assert!(lum(PAPEL.shadow_neutral) > 160.0);
+        assert_ne!(PAPEL.shadow_neutral, PAPEL.shadow_ink);
+        // o contorno do wordmark continua a tinta escura
+        assert_eq!(PAPEL.shadow_ink, PAPEL.on_ink);
+        // no Night a sombra neutra mantém-se igual à sombra de tinta
+        assert_eq!(NIGHT.shadow_neutral, NIGHT.shadow_ink);
     }
 
     #[test]

@@ -62,6 +62,20 @@ impl ProviderKind {
     pub(crate) fn is_anthropic(&self) -> bool {
         matches!(self, ProviderKind::Anthropic)
     }
+    /// Providers que correm na própria máquina (fila por GPU, sem RPM da cloud).
+    pub(crate) fn is_local(&self) -> bool {
+        matches!(self, ProviderKind::Ollama | ProviderKind::LmStudio)
+    }
+    /// Concorrência recomendada: 4 em APIs cloud (equilíbrio entre rapidez e
+    /// 429s) e 2 em providers locais (o servidor faz fila por modelo/GPU e
+    /// demasiados pedidos em paralelo só aumentam timeouts).
+    pub(crate) fn recommended_concurrency(&self) -> usize {
+        if self.is_local() {
+            2
+        } else {
+            4
+        }
+    }
     pub(crate) fn all() -> [ProviderKind; 10] {
         [
             ProviderKind::NvidiaNim,

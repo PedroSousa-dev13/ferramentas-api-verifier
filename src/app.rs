@@ -1,6 +1,6 @@
 use crate::core::i18n::{fmt1, fmt2, fmt3, status_label, tr, Lang};
 use crate::core::models::fetch_models_list;
-use crate::core::probe::probe_one;
+use crate::core::probe::{probe_one, RateGate};
 use crate::core::provider::{ProbeResult, ProbeStatus, ProbeType, Provider, ProviderKind};
 use crate::notify;
 use crate::store::db::*;
@@ -77,6 +77,9 @@ pub(crate) struct ApiVerifierApp {
     pub(crate) status_filter: Option<ProbeStatus>,
     // settings
     pub(crate) concurrency: usize,
+    /// `true` enquanto o utilizador não mexeu na concorrência: segue o valor
+    /// recomendado do provider escolhido (4 cloud / 2 local).
+    pub(crate) concurrency_auto: bool,
     pub(crate) timeout_secs: u64,
     pub(crate) retries: usize,
     pub(crate) probe_type: ProbeType,
@@ -121,9 +124,11 @@ pub(crate) struct ApiVerifierApp {
 impl Default for ApiVerifierApp {
     fn default() -> Self {
         let _ = init_db();
-        let concurrency: usize = load_setting("concurrency")
+        let saved_concurrency: Option<usize> = load_setting("concurrency")
             .and_then(|v| v.parse().ok())
-            .unwrap_or(3);
+            .map(|v: usize| v.clamp(1, 10));
+        let concurrency_auto = saved_concurrency.is_none();
+        let concurrency = saved_concurrency.unwrap_or(4);
         let timeout_secs: u64 = load_setting("timeout_secs")
             .and_then(|v| v.parse().ok())
             .unwrap_or(30);
@@ -171,6 +176,7 @@ impl Default for ApiVerifierApp {
             filter_text: String::new(),
             status_filter: None,
             concurrency,
+            concurrency_auto,
             timeout_secs,
             retries,
             probe_type: ProbeType::Chat,
@@ -228,7 +234,11 @@ impl ApiVerifierApp {
 
     /// Persiste as definições atuais na tabela `settings`.
     pub(crate) fn save_settings(&mut self) {
-        save_setting("concurrency", &self.concurrency.to_string());
+        // em modo auto a concorrência segue o provider; não a gravamos para
+        // continuar a adaptar-se entre cloud e local
+        if !self.concurrency_auto {
+            save_setting("concurrency", &self.concurrency.to_string());
+        }
         save_setting("timeout_secs", &self.timeout_secs.to_string());
         save_setting("retries", &self.retries.to_string());
         save_setting(
@@ -296,6 +306,9 @@ impl ApiVerifierApp {
         self.models_req = self.models_req.wrapping_add(1);
         self.loading_models = false;
         self.selected_kind = Some(k);
+        if self.concurrency_auto {
+            self.concurrency = k.recommended_concurrency();
+        }
         self.base_url = k.default_base().to_string();
         self.models.clear();
         self.selected_models.clear();
@@ -409,6 +422,7 @@ impl ApiVerifierApp {
                 use std::sync::Arc;
                 use tokio::sync::Semaphore;
                 let sem = Arc::new(Semaphore::new(concurrency));
+                let gate = Arc::new(RateGate::new());
                 let client = reqwest::Client::builder()
                     .timeout(std::time::Duration::from_secs(timeout_secs))
                     .build()
@@ -421,6 +435,7 @@ impl ApiVerifierApp {
                     let p = p.clone();
                     let client = client.clone();
                     let sem = sem.clone();
+                    let gate = gate.clone();
                     let tx = tx.clone();
                     let mut cancel_rx = cancel_rx.clone();
                     handles.push(tokio::spawn(async move {
@@ -429,7 +444,15 @@ impl ApiVerifierApp {
                             res = async {
                                 let _permit = sem.acquire().await.unwrap();
                                 let start = Instant::now();
-                                let (status, err) = probe_one(&client, &p, &model, retries, probe_type).await;
+                                let (status, err) = probe_one(
+                                    &client,
+                                    &p,
+                                    &model,
+                                    retries,
+                                    probe_type,
+                                    Some(&gate),
+                                )
+                                .await;
                                 let latency = start.elapsed().as_millis();
                                 Some(ProbeResult {
                                     model: model.clone(),

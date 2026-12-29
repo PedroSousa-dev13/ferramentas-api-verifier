@@ -277,7 +277,14 @@ fn rail_item(ui: &mut Ui, active: bool, icon: &str, label: &str, key: &str) -> e
         p.rect_stroke(
             rect,
             14,
-            Stroke::new(2.0, if active { t.on_ink } else { t.line_strong }),
+            Stroke::new(
+                2.0,
+                if active {
+                    t.sticker_stroke(t.yellow)
+                } else {
+                    t.line_strong
+                },
+            ),
             StrokeKind::Inside,
         );
     }

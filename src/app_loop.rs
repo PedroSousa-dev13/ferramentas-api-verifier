@@ -62,6 +62,8 @@ impl eframe::App for ApiVerifierApp {
                     ctx.send_viewport_cmd(egui::ViewportCommand::OuterPosition(pos));
                 }
                 ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
+                // a janela ganhou decorações: reenvia o tema à barra de título
+                ui::theme::resync_titlebar(ctx);
                 self.stage = AppStage::Main;
             }
             return;

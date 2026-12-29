@@ -60,8 +60,15 @@ pub(crate) fn show(app: &mut ApiVerifierApp, ui: &mut Ui) {
                     let mut v = app.concurrency as u64;
                     if stepper(ui, tr(lang, "concurrency"), &mut v, 1, 10, 1, "") {
                         app.concurrency = v as usize;
+                        app.concurrency_auto = false;
                         app.settings_dirty = true;
                     }
+                    ui.label(
+                        RichText::new(tr(lang, "concurrency_hint"))
+                            .font(font_body(12.0))
+                            .color(t.faint),
+                    );
+                    ui.add_space(6.0);
                     let mut v = app.timeout_secs;
                     if stepper(ui, tr(lang, "timeout"), &mut v, 5, 120, 5, "s") {
                         app.timeout_secs = v;

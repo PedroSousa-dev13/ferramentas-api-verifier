@@ -24,7 +24,7 @@ pub(crate) fn card<R>(
 ) -> egui::InnerResponse<R> {
     let t = theme::current_ui(ui);
     let (stroke_col, shadow_col, off) = match tone {
-        CardTone::Night => (t.line, t.shadow_ink, 4),
+        CardTone::Night => (t.line, t.shadow_neutral, 4),
         CardTone::Yellow => (t.yellow, t.shadow_pink, 6),
         CardTone::Cyan => (t.cyan, t.violet, 6),
     };
@@ -102,7 +102,7 @@ pub(crate) fn stat_card(ui: &mut Ui, label: &str, value: &str, color: Color32) {
             offset: [3, 3],
             blur: 0,
             spread: 0,
-            color: t.shadow_ink,
+            color: t.shadow_neutral,
         });
     frame.show(ui, |ui| {
         ui.set_min_width(ui.available_width());

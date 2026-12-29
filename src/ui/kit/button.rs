@@ -61,20 +61,20 @@ fn look(t: &Theme, v: Variant) -> Look {
         Variant::Primary => Look {
             fill: t.yellow,
             text: t.ink_on(t.yellow),
-            stroke: t.on_ink,
+            stroke: t.sticker_stroke(t.yellow),
             shadow: t.shadow_pink,
         },
         Variant::Cyan => Look {
             fill: t.cyan,
             text: t.ink_on(t.cyan),
-            stroke: t.on_ink,
+            stroke: t.sticker_stroke(t.cyan),
             shadow: t.violet,
         },
         Variant::Outline => Look {
             fill: t.surface,
             text: t.text,
             stroke: t.line_strong,
-            shadow: t.shadow_ink,
+            shadow: t.shadow_neutral,
         },
         Variant::Ghost => Look {
             fill: Color32::TRANSPARENT,
@@ -85,8 +85,8 @@ fn look(t: &Theme, v: Variant) -> Look {
         Variant::Danger => Look {
             fill: t.danger_fill,
             text: t.ink_on(t.danger_fill),
-            stroke: t.on_ink,
-            shadow: t.shadow_ink,
+            stroke: t.sticker_stroke(t.danger_fill),
+            shadow: t.shadow_neutral,
         },
     }
 }

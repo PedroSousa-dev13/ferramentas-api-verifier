@@ -1,4 +1,11 @@
 use super::provider::{ProbeStatus, ProbeType, Provider};
+use std::sync::Mutex;
+use std::time::{Duration, Instant};
+
+/// Espera máxima entre tentativas. Um `Retry-After` acima disto não compensa
+/// esperar dentro da run: o modelo fica Rate limit de imediato.
+const MAX_RETRY_WAIT: Duration = Duration::from_secs(8);
+const MIN_RETRY_WAIT: Duration = Duration::from_millis(250);
 
 /// Outcome of a single probe attempt, including whether it is retryable.
 /// Timeouts are NOT retryable: an unresponsive model would otherwise cost
@@ -8,6 +15,90 @@ pub(crate) struct Attempt {
     pub(crate) status: ProbeStatus,
     pub(crate) msg: String,
     pub(crate) retryable: bool,
+    /// `Retry-After` (429/503) em duração, quando o provider o envia.
+    pub(crate) retry_after: Option<Duration>,
+}
+
+impl Attempt {
+    fn new(status: ProbeStatus, msg: impl Into<String>, retryable: bool) -> Self {
+        Self {
+            status,
+            msg: msg.into(),
+            retryable,
+            retry_after: None,
+        }
+    }
+
+    fn with_retry_after(mut self, retry_after: Option<Duration>) -> Self {
+        self.retry_after = retry_after;
+        self
+    }
+}
+
+/// Portão partilhado pelas probes do mesmo run: quando um provider responde
+/// 429, todas as probes esperam o cooldown em vez de continuarem a bater no
+/// limite (evita cascatas de 429 e falsos "Rate limit").
+pub(crate) struct RateGate {
+    until: Mutex<Option<Instant>>,
+}
+
+impl RateGate {
+    pub(crate) fn new() -> Self {
+        Self {
+            until: Mutex::new(None),
+        }
+    }
+
+    /// Dorme até o cooldown atual terminar (reavalia se outro worker o estender).
+    pub(crate) async fn wait(&self) {
+        loop {
+            let Some(until) = *self.until.lock().unwrap() else {
+                return;
+            };
+            let now = Instant::now();
+            if now >= until {
+                return;
+            }
+            tokio::time::sleep(until - now).await;
+        }
+    }
+
+    /// Estende o cooldown partilhado (nunca o encurta).
+    pub(crate) fn defer(&self, delay: Duration) {
+        let mut guard = self.until.lock().unwrap();
+        let target = Instant::now() + delay;
+        if guard.map(|u| target > u).unwrap_or(true) {
+            *guard = Some(target);
+        }
+    }
+}
+
+/// Backoff exponencial (1s, 2s, 4s, 8s…) ou o `Retry-After` do provider,
+/// limitado a [MIN_RETRY_WAIT, MAX_RETRY_WAIT].
+fn retry_delay(attempt: usize, retry_after: Option<Duration>) -> Duration {
+    let backoff = Duration::from_secs(1 << attempt.min(3));
+    retry_after
+        .unwrap_or(backoff)
+        .clamp(MIN_RETRY_WAIT, MAX_RETRY_WAIT)
+}
+
+/// `Retry-After` em segundos inteiros ou data HTTP (RFC 2822).
+fn parse_retry_after(headers: &reqwest::header::HeaderMap) -> Option<Duration> {
+    let raw = headers
+        .get(reqwest::header::RETRY_AFTER)?
+        .to_str()
+        .ok()?
+        .trim();
+    if let Ok(secs) = raw.parse::<u64>() {
+        return Some(Duration::from_secs(secs));
+    }
+    let when = chrono::DateTime::parse_from_rfc2822(raw).ok()?;
+    let delta = when.signed_duration_since(chrono::Utc::now());
+    if delta.num_milliseconds() <= 0 {
+        Some(Duration::ZERO)
+    } else {
+        delta.to_std().ok()
+    }
 }
 
 pub(crate) async fn probe_one(
@@ -16,16 +107,15 @@ pub(crate) async fn probe_one(
     model: &str,
     retries: usize,
     probe_type: ProbeType,
+    gate: Option<&RateGate>,
 ) -> (ProbeStatus, String) {
-    let mut last = Attempt {
-        status: ProbeStatus::Inconclusive,
-        msg: "no attempt".to_string(),
-        retryable: false,
-    };
+    let mut last = Attempt::new(ProbeStatus::Inconclusive, "no attempt", false);
     for attempt in 0..=retries {
         if attempt > 0 {
-            let delay = std::time::Duration::from_secs(1 << (attempt - 1).min(3));
-            tokio::time::sleep(delay).await;
+            tokio::time::sleep(retry_delay(attempt - 1, last.retry_after)).await;
+        }
+        if let Some(g) = gate {
+            g.wait().await;
         }
         let res = match probe_type {
             ProbeType::Embeddings => {
@@ -45,62 +135,7 @@ pub(crate) async fn probe_one(
                 } else {
                     req = req.bearer_auth(&p.api_key);
                 }
-                let resp = req.send().await;
-                match resp {
-                    Err(e) => {
-                        if e.is_timeout() {
-                            Attempt {
-                                status: ProbeStatus::Inconclusive,
-                                msg: "timeout".to_string(),
-                                retryable: false,
-                            }
-                        } else {
-                            Attempt {
-                                status: ProbeStatus::Inconclusive,
-                                msg: e.to_string(),
-                                retryable: true,
-                            }
-                        }
-                    }
-                    Ok(r) => {
-                        let status = r.status();
-                        let code = status.as_u16();
-                        let body_text = r.text().await.unwrap_or_default();
-                        if status.is_success() {
-                            if body_text.contains("embedding") || body_text.contains("data") {
-                                Attempt {
-                                    status: ProbeStatus::Ok,
-                                    msg: String::new(),
-                                    retryable: false,
-                                }
-                            } else {
-                                Attempt {
-                                    status: ProbeStatus::Inconclusive,
-                                    msg: "resposta vazia".to_string(),
-                                    retryable: true,
-                                }
-                            }
-                        } else {
-                            let msg = extract_error(&body_text);
-                            let (st, retryable) = match code {
-                                401 | 403 => (ProbeStatus::NoPermission, false),
-                                404 | 410 => (ProbeStatus::Deprecated, false),
-                                429 => (ProbeStatus::RateLimited, true),
-                                500..=599 => (ProbeStatus::ProviderError, true),
-                                _ => (ProbeStatus::ProviderError, false),
-                            };
-                            let final_msg = match code {
-                                500..=599 => msg,
-                                _ => format!("HTTP {code}: {msg}"),
-                            };
-                            Attempt {
-                                status: st,
-                                msg: final_msg,
-                                retryable,
-                            }
-                        }
-                    }
-                }
+                classify_with(req.send().await, is_embeddings_ok).await
             }
             ProbeType::Chat => {
                 if p.kind.is_anthropic() {
@@ -137,11 +172,22 @@ pub(crate) async fn probe_one(
                 }
             }
         };
+        let mut res = res;
+        // Um Retry-After longo demais não compensa esperar nesta run.
+        if res.retry_after.is_some_and(|d| d > MAX_RETRY_WAIT) {
+            res.retryable = false;
+        }
         // retry only on transient failures (429/5xx, connection errors,
         // empty responses); timeouts and other terminal statuses are not
         // retried — see Attempt docs.
-        if res.retryable && attempt < retries {
-            continue;
+        if !res.retryable || attempt == retries {
+            return (res.status, res.msg);
+        }
+        if res.status == ProbeStatus::RateLimited {
+            // avisa os outros workers para também abrandarem
+            if let Some(g) = gate {
+                g.defer(retry_delay(attempt, res.retry_after));
+            }
         }
         last = res;
     }
@@ -149,61 +195,64 @@ pub(crate) async fn probe_one(
 }
 
 pub(crate) async fn classify(resp: Result<reqwest::Response, reqwest::Error>) -> Attempt {
+    classify_with(resp, is_chat_ok).await
+}
+
+fn is_chat_ok(body_text: &str) -> bool {
+    // validate: 200 with choices/message counts as OK.
+    // Models (e.g. reasoning) may return empty/null content or use
+    // reasoning/reasoning_content fields, so we don't require
+    // non-empty content — only that the response is well-formed.
+    if body_text.contains("\"choices\"") {
+        serde_json::from_str::<serde_json::Value>(body_text)
+            .ok()
+            .and_then(|v| {
+                let choices = v.get("choices")?.as_array()?;
+                let first = choices.first()?;
+                Some(first.get("message").is_some())
+            })
+            .unwrap_or(false)
+    } else if body_text.contains("\"content\"") {
+        serde_json::from_str::<serde_json::Value>(body_text)
+            .ok()
+            .and_then(|v| Some(v.get("content")?.as_array().is_some()))
+            .unwrap_or(false)
+    } else {
+        // fallback: any 200 with a body
+        !body_text.trim().is_empty()
+    }
+}
+
+fn is_embeddings_ok(body_text: &str) -> bool {
+    body_text.contains("embedding") || body_text.contains("data")
+}
+
+async fn classify_with(
+    resp: Result<reqwest::Response, reqwest::Error>,
+    ok: fn(&str) -> bool,
+) -> Attempt {
     match resp {
         Err(e) => {
             if e.is_timeout() {
-                Attempt {
-                    status: ProbeStatus::Inconclusive,
-                    msg: "timeout".to_string(),
-                    retryable: false,
-                }
+                Attempt::new(ProbeStatus::Inconclusive, "timeout", false)
             } else {
-                Attempt {
-                    status: ProbeStatus::Inconclusive,
-                    msg: e.to_string(),
-                    retryable: true,
-                }
+                Attempt::new(ProbeStatus::Inconclusive, e.to_string(), true)
             }
         }
         Ok(r) => {
             let status = r.status();
             let code = status.as_u16();
+            let retry_after = if code == 429 || code == 503 {
+                parse_retry_after(r.headers())
+            } else {
+                None
+            };
             let body_text = r.text().await.unwrap_or_default();
             if status.is_success() {
-                // validate: 200 with choices/message counts as OK.
-                // Models (e.g. reasoning) may return empty/null content or use
-                // reasoning/reasoning_content fields, so we don't require
-                // non-empty content — only that the response is well-formed.
-                let well_formed = if body_text.contains("\"choices\"") {
-                    serde_json::from_str::<serde_json::Value>(&body_text)
-                        .ok()
-                        .and_then(|v| {
-                            let choices = v.get("choices")?.as_array()?;
-                            let first = choices.first()?;
-                            Some(first.get("message").is_some())
-                        })
-                        .unwrap_or(false)
-                } else if body_text.contains("\"content\"") {
-                    serde_json::from_str::<serde_json::Value>(&body_text)
-                        .ok()
-                        .and_then(|v| Some(v.get("content")?.as_array().is_some()))
-                        .unwrap_or(false)
+                if ok(&body_text) {
+                    Attempt::new(ProbeStatus::Ok, String::new(), false)
                 } else {
-                    // fallback: any 200 with a body
-                    !body_text.trim().is_empty()
-                };
-                if well_formed {
-                    Attempt {
-                        status: ProbeStatus::Ok,
-                        msg: String::new(),
-                        retryable: false,
-                    }
-                } else {
-                    Attempt {
-                        status: ProbeStatus::Inconclusive,
-                        msg: "resposta vazia".to_string(),
-                        retryable: true,
-                    }
+                    Attempt::new(ProbeStatus::Inconclusive, "resposta vazia", true)
                 }
             } else {
                 let msg = extract_error(&body_text);
@@ -218,11 +267,7 @@ pub(crate) async fn classify(resp: Result<reqwest::Response, reqwest::Error>) ->
                     500..=599 => msg,
                     _ => format!("HTTP {code}: {msg}"),
                 };
-                Attempt {
-                    status: st,
-                    msg: final_msg,
-                    retryable,
-                }
+                Attempt::new(st, final_msg, retryable).with_retry_after(retry_after)
             }
         }
     }
@@ -351,7 +396,7 @@ mod tests {
             api_key: "test-key".to_string(),
         };
         let client = reqwest::Client::new();
-        let (status, _) = probe_one(&client, &p, "m", 0, ProbeType::Chat).await;
+        let (status, _) = probe_one(&client, &p, "m", 0, ProbeType::Chat, None).await;
         assert_eq!(status, ProbeStatus::Ok);
     }
 
@@ -374,7 +419,7 @@ mod tests {
             api_key: "test-key".to_string(),
         };
         let client = reqwest::Client::new();
-        let (status, _) = probe_one(&client, &p, "m", 0, ProbeType::Chat).await;
+        let (status, _) = probe_one(&client, &p, "m", 0, ProbeType::Chat, None).await;
         assert_eq!(status, ProbeStatus::Deprecated);
     }
 
@@ -407,15 +452,42 @@ mod tests {
             .build()
             .unwrap();
         // retries = 2: with the old behavior this would make 3 requests.
-        let (status, err) = probe_one(&client, &p, "m", 2, ProbeType::Chat).await;
+        let started = std::time::Instant::now();
+        let (status, err) = probe_one(&client, &p, "m", 2, ProbeType::Chat, None).await;
         // Connection refused or timeout both yield Inconclusive; what
-        // matters is that the retry loop did NOT run 3 attempts. We
-        // verify indirectly: the function returned quickly (well under
-        // 3 × 200 ms + backoff) and the status is Inconclusive.
+        // matters is that the retry loop did NOT run 3 attempts: with the
+        // backoff (1s + 2s) it would take > 3s.
         assert_eq!(status, ProbeStatus::Inconclusive);
+        assert!(started.elapsed() < std::time::Duration::from_millis(1500));
         // Either "timeout" (connection hung) or a connection-refused
         // error string; both prove the attempt happened once.
         assert!(err == "timeout" || err.contains("connection") || err.contains("refused"));
+    }
+
+    /// A terminal 200 must be probed exactly once, even with retries > 0.
+    #[tokio::test]
+    async fn probe_ok_not_retried() {
+        use wiremock::matchers::{method, path};
+        use wiremock::{Mock, MockServer, ResponseTemplate};
+        let server = MockServer::start().await;
+        Mock::given(method("POST"))
+            .and(path("/chat/completions"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+                "choices": [{"message": {"content": "hi"}}]
+            })))
+            .expect(1)
+            .mount(&server)
+            .await;
+        let p = Provider {
+            kind: ProviderKind::OpenAi,
+            base_url: server.uri(),
+            api_key: "test-key".to_string(),
+        };
+        let client = reqwest::Client::new();
+        let started = std::time::Instant::now();
+        let (status, _) = probe_one(&client, &p, "m", 2, ProbeType::Chat, None).await;
+        assert_eq!(status, ProbeStatus::Ok);
+        assert!(started.elapsed() < std::time::Duration::from_millis(800));
     }
 
     /// Rate limiting (429) must still retry with backoff.
@@ -439,7 +511,95 @@ mod tests {
             api_key: "test-key".to_string(),
         };
         let client = reqwest::Client::new();
-        let (status, _) = probe_one(&client, &p, "m", 2, ProbeType::Chat).await;
+        let (status, _) = probe_one(&client, &p, "m", 2, ProbeType::Chat, None).await;
         assert_eq!(status, ProbeStatus::RateLimited);
+    }
+
+    #[tokio::test]
+    async fn probe_rate_limited_respects_short_retry_after() {
+        use wiremock::matchers::{method, path};
+        use wiremock::{Mock, MockServer, ResponseTemplate};
+        let server = MockServer::start().await;
+        Mock::given(method("POST"))
+            .and(path("/chat/completions"))
+            .respond_with(
+                ResponseTemplate::new(429)
+                    .insert_header("retry-after", "0")
+                    .set_body_json(serde_json::json!({"error":{"message":"rate limited"}})),
+            )
+            .expect(2)
+            .mount(&server)
+            .await;
+        let p = Provider {
+            kind: ProviderKind::OpenAi,
+            base_url: server.uri(),
+            api_key: "test-key".to_string(),
+        };
+        let client = reqwest::Client::new();
+        let started = std::time::Instant::now();
+        let (status, _) = probe_one(&client, &p, "m", 1, ProbeType::Chat, None).await;
+        assert_eq!(status, ProbeStatus::RateLimited);
+        // Retry-After: 0 é limitado ao mínimo (250 ms) para não martelar.
+        assert!(started.elapsed() >= Duration::from_millis(200));
+    }
+
+    #[tokio::test]
+    async fn probe_rate_limited_with_long_retry_after_does_not_wait() {
+        use wiremock::matchers::{method, path};
+        use wiremock::{Mock, MockServer, ResponseTemplate};
+        let server = MockServer::start().await;
+        Mock::given(method("POST"))
+            .and(path("/chat/completions"))
+            .respond_with(
+                ResponseTemplate::new(429)
+                    .insert_header("retry-after", "60")
+                    .set_body_json(serde_json::json!({"error":{"message":"rate limited"}})),
+            )
+            .expect(1)
+            .mount(&server)
+            .await;
+        let p = Provider {
+            kind: ProviderKind::OpenAi,
+            base_url: server.uri(),
+            api_key: "test-key".to_string(),
+        };
+        let client = reqwest::Client::new();
+        let started = std::time::Instant::now();
+        let (status, _) = probe_one(&client, &p, "m", 2, ProbeType::Chat, None).await;
+        assert_eq!(status, ProbeStatus::RateLimited);
+        assert!(started.elapsed() < Duration::from_secs(2));
+    }
+
+    #[test]
+    fn parse_retry_after_seconds_and_http_date() {
+        let mut headers = reqwest::header::HeaderMap::new();
+        headers.insert(reqwest::header::RETRY_AFTER, "3".parse().unwrap());
+        assert_eq!(parse_retry_after(&headers), Some(Duration::from_secs(3)));
+
+        let when = chrono::Utc::now() + chrono::Duration::seconds(5);
+        let date = when.format("%a, %d %b %Y %H:%M:%S GMT").to_string();
+        headers.insert(reqwest::header::RETRY_AFTER, date.parse().unwrap());
+        let parsed = parse_retry_after(&headers).unwrap();
+        assert!(parsed >= Duration::from_secs(3) && parsed <= Duration::from_secs(6));
+
+        headers.insert(reqwest::header::RETRY_AFTER, "não-é-data".parse().unwrap());
+        assert_eq!(parse_retry_after(&headers), None);
+    }
+
+    #[tokio::test]
+    async fn rate_gate_waits_for_cooldown() {
+        let gate = RateGate::new();
+        // sem cooldown não bloqueia
+        gate.wait().await;
+        gate.defer(Duration::from_millis(120));
+        let started = std::time::Instant::now();
+        gate.wait().await;
+        assert!(started.elapsed() >= Duration::from_millis(100));
+        // um defer mais curto não encurta o cooldown existente
+        gate.defer(Duration::from_millis(150));
+        gate.defer(Duration::from_millis(10));
+        let started = std::time::Instant::now();
+        gate.wait().await;
+        assert!(started.elapsed() >= Duration::from_millis(80));
     }
 }

@@ -213,7 +213,7 @@ pub(crate) fn toast_card(ui: &mut Ui, text: &str, accent: Color32) {
     let t = theme::current_ui(ui);
     let frame = egui::Frame::new()
         .fill(t.yellow)
-        .stroke(Stroke::new(2.0, t.on_ink))
+        .stroke(Stroke::new(2.0, t.sticker_stroke(t.yellow)))
         .corner_radius(CornerRadius::same(14))
         .inner_margin(egui::Margin::symmetric(16, 12))
         .shadow(egui::epaint::Shadow {

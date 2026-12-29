@@ -298,6 +298,12 @@ pub(crate) fn tr(lang: Lang, key: &str) -> &str {
         (En, "group_alerts") => "Alerts",
         (Pt, "concurrency") => "Concorrência",
         (En, "concurrency") => "Concurrency",
+        (Pt, "concurrency_hint") => {
+            "Ponto ideal: 4 em APIs cloud, 2 em providers locais (rápido sem bater no rate limit)."
+        }
+        (En, "concurrency_hint") => {
+            "Sweet spot: 4 for cloud APIs, 2 for local providers (fast without hitting rate limits)."
+        }
         (Pt, "timeout") => "Timeout",
         (En, "timeout") => "Timeout",
         (Pt, "retries") => "Retries",
