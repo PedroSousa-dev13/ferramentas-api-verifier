@@ -582,7 +582,7 @@ mod tests {
         let parsed = parse_retry_after(&headers).unwrap();
         assert!(parsed >= Duration::from_secs(3) && parsed <= Duration::from_secs(6));
 
-        headers.insert(reqwest::header::RETRY_AFTER, "não-é-data".parse().unwrap());
+        headers.insert(reqwest::header::RETRY_AFTER, "not-a-date".parse().unwrap());
         assert_eq!(parse_retry_after(&headers), None);
     }
 
